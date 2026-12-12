@@ -20,11 +20,17 @@ jobs:
         env:
           BASE: origin/${{ github.base_ref }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           changed=$(git diff --name-only "$BASE...HEAD")
           echo "$changed"
-          # Maintainers (members and collaborators) may change anything; CODEOWNERS still asks for their review.
+          # Maintainers (people with write access) may change anything; CODEOWNERS still asks for their review.
+          # author_association reads CONTRIBUTOR for private org members, so ask for the author's permission too.
           case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) echo "A maintainer's pull request."; exit 0;; esac
+          permission=$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
+          case "$permission" in admin|maintain|write) echo "A maintainer's pull request ($permission)."; exit 0;; esac
           other=$(echo "$changed" | grep -vE '^(games/[a-z][a-z0-9-]{1,39}/(game\.json|game\.js|cover\.svg|README\.md)|plugins/[a-z][a-z0-9-]{1,39}\.json)$' || true)
           if [ -n "$other" ]; then
             echo "::error::A community pull request adds or changes one game (games/<id>/game.json, game.js, cover.svg, README.md) or one plug-in listing (plugins/<id>.json). These files are outside that:"
