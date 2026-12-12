@@ -14,8 +14,11 @@ The path from an idea to a game in the directory:
 5. **Read what the checks say.** *Check games* runs the checks below. *Preview games* comments two addresses where the
    game can be played on the test stage: a page in the browser and a plug-in for ChatGPT or Claude (mcp-test). Each
    push updates both.
-6. **Review.** A maintainer plays it and reviews the code. They may ask for changes.
-7. **Merge is the release.** Within minutes the game is on the website, in the directory plug-in and a plug-in of its
+6. **Send it to production.** Sign in to the developer dashboard on the website (`/developer`, with the GitHub account
+   that opened the pull request) and press *Send to production*: a one-time fee of $5.99 for a new game. Updates to a
+   game that is already live are free. The *Production fee* check passes once it is paid.
+7. **Review.** A maintainer plays it and reviews the code. They may ask for changes.
+8. **Merge is the release.** Within minutes the game is on the website, in the directory plug-in and a plug-in of its
    own. A comment on the pull request says where.
 
 ## What the checks look at
