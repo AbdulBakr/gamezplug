@@ -1,0 +1,82 @@
+name: Check games
+
+# Runs on every pull request. The pull request's own code runs here, so this job has a read-only token and no
+# secrets, and must keep neither.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    name: What the pull request changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A contribution changes one game or one plug-in listing
+        env:
+          BASE: origin/${{ github.base_ref }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed=$(git diff --name-only "$BASE...HEAD")
+          echo "$changed"
+          # Maintainers (people with write access) may change anything; CODEOWNERS still asks for their review.
+          # author_association reads CONTRIBUTOR for private org members, so ask for the author's permission too.
+          case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) echo "A maintainer's pull request."; exit 0;; esac
+          permission=$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
+          case "$permission" in admin|maintain|write) echo "A maintainer's pull request ($permission)."; exit 0;; esac
+          other=$(echo "$changed" | grep -vE '^(games/[a-z][a-z0-9-]{1,39}/(game\.json|game\.js|cover\.svg|README\.md)|plugins/[a-z][a-z0-9-]{1,39}\.json)$' || true)
+          if [ -n "$other" ]; then
+            echo "::error::A community pull request adds or changes one game (games/<id>/game.json, game.js, cover.svg, README.md) or one plug-in listing (plugins/<id>.json). These files are outside that:"
+            echo "$other"
+            exit 1
+          fi
+          folders=$(echo "$changed" | grep -E '^games/' | cut -d/ -f2 | sort -u | wc -l)
+          if [ "$folders" -gt 1 ]; then echo "::error::One game per pull request, please."; exit 1; fi
+          if git diff --name-only --diff-filter=D "$BASE...HEAD" | grep -q .; then echo "::error::A community pull request does not delete files. Ask a maintainer to remove a game."; exit 1; fi
+      - name: No secrets and no large files
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          fail=0
+          for f in $(git diff --name-only --diff-filter=AM "$BASE...HEAD"); do
+            [ -f "$f" ] || continue
+            case "$f" in *.env*|*.pem|*.key|*.p12) echo "::error file=$f::Secret files are not allowed."; fail=1;; esac
+            size=$(wc -c < "$f")
+            if [ "$size" -gt 200000 ]; then echo "::error file=$f::$f is $size bytes; at most 200000."; fail=1; fi
+            if grep -IqE '(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)' "$f"; then echo "::error file=$f::$f looks like it holds a secret."; fail=1; fi
+          done
+          exit $fail
+
+  games:
+    name: Game checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Framework tests
+        run: npm test
+      - name: Check every game and listing the pull request adds or changes
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=AM "$BASE...HEAD")
+          # A change to the framework is checked against every game.
+          if echo "$changed" | grep -qE '^(framework|scripts)/'; then node scripts/check.js --all; exit $?; fi
+          dirs=$(echo "$changed" | grep -E '^games/[^/]+/' | cut -d/ -f1-2 | sort -u)
+          fail=0
+          for d in $dirs; do [ -d "$d" ] && { node scripts/check.js "$d" || fail=1; }; done
+          if echo "$changed" | grep -q '^plugins/'; then node scripts/check.js --all || fail=1; fi
+          exit $fail
+      - name: The catalog builds
+        run: node scripts/catalog.js --strict

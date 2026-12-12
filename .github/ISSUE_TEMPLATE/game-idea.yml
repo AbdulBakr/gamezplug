@@ -1,0 +1,24 @@
+name: Propose a game
+description: Describe a game you would like to see, or one you plan to build.
+labels: ["game idea"]
+body:
+  - type: input
+    id: name
+    attributes: { label: Working name }
+    validations: { required: true }
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [action, arcade, puzzle, strategy, word, trivia, casual, sports, racing, card-and-board]
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: How it plays, description: "The goal, the controls and what makes it fun in a chat." }
+    validations: { required: true }
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it
+      options:
+        - label: I plan to build it myself
