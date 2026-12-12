@@ -100,6 +100,13 @@ test("the MCP server answers initialize, lists, reads and calls", async () => {
   assert.equal(missing.body.result.isError, true);
   const note = await s.handle({ jsonrpc: "2.0", method: "notifications/initialized" });
   assert.equal(note.status, 202);
+  // ChatGPT gets its own card (skybridge) under ui.resourceUri too; other hosts get the MCP Apps card.
+  const chatgpt = await s.handle({ jsonrpc: "2.0", id: 7, method: "tools/list" }, { userAgent: "openai-mcp/1.0.0" });
+  for (const t of chatgpt.body.result.tools) assert.equal(t._meta.ui.resourceUri, t._meta["openai/outputTemplate"]);
+  const claude = await s.handle({ jsonrpc: "2.0", id: 8, method: "tools/list" }, { userAgent: "Claude-User" });
+  for (const t of claude.body.result.tools) assert.match(t._meta.ui.resourceUri, /\.app\.html$/);
+  const gptCall = await s.handle({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "browse_games", arguments: {} } }, { userAgent: "openai-mcp/1.0.0" });
+  assert.equal(gptCall.body.result._meta.ui.resourceUri, gptCall.body.result._meta["openai/outputTemplate"]);
   const one = createServer(b, { kind: "game", gameId: "comet-watch" });
   const tools = await one.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" });
   assert.deepEqual(tools.body.result.tools.map((t) => t.name), ["play_game", "how_to_play"]);

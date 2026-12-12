@@ -47,6 +47,9 @@ export function createServer(bundle, opts = {}) {
   const key = `${one ? one.id : "directory"}-${hash(html)}`;
   const uri = { sky: `ui://games/${key}.html`, app: `ui://games/${key}.app.html` };
   const csp = { connectDomains: [], resourceDomains: [] };
+  // ChatGPT reads ui.resourceUri as well as openai/outputTemplate. Pointed at the MCP Apps card, the card timed out
+  // there. So ChatGPT (it names itself in its user agent) gets the skybridge card under both keys, as BizPlug's
+  // plug-ins do, and every other host (Claude and other MCP Apps hosts) gets the MCP Apps card. See isChatGpt.
   const toolMeta = (invoking, invoked) => ({
     ui: { resourceUri: uri.app },
     "openai/outputTemplate": uri.sky,
@@ -106,6 +109,7 @@ export function createServer(bundle, opts = {}) {
     return null;
   }
 
+  const isChatGpt = (ctx) => /openai|chatgpt/i.test(String(ctx?.userAgent ?? ""));
   const ok = (id, result) => ({ jsonrpc: "2.0", id, result });
   const err = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
 
@@ -124,7 +128,7 @@ export function createServer(bundle, opts = {}) {
       case "ping":
         return ok(id, {});
       case "tools/list":
-        return ok(id, { tools });
+        return ok(id, { tools: isChatGpt(ctx) ? tools.map((t) => ({ ...t, _meta: { ...t._meta, ui: { resourceUri: uri.sky } } })) : tools });
       case "resources/list":
         return ok(id, {
           resources: [
@@ -158,7 +162,7 @@ export function createServer(bundle, opts = {}) {
         if (!r) return err(id, -32602, `Unknown tool: ${name}`);
         const t = tools.find((x) => x.name === name);
         log({ event: "tool", tool: name, game: r.structuredContent?.game ?? null, ok: !r.isError, ms: Date.now() - t0, client: ctx.userAgent ?? "" });
-        return ok(id, { ...r, isError: Boolean(r.isError), _meta: t._meta });
+        return ok(id, { ...r, isError: Boolean(r.isError), _meta: isChatGpt(ctx) ? { ...t._meta, ui: { resourceUri: uri.sky } } : t._meta });
       }
       default:
         return err(id, -32601, `Method not found: ${method}`);
