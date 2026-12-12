@@ -1,0 +1,54 @@
+name: Preview games
+
+# Comments the test addresses where a pull request's game can be played: on the website's test stage and as a
+# plug-in on mcp-test. Nothing from the pull request is checked out or run here: the platform's test host reads the
+# pull request's files from GitHub, checks them and serves them only on the test host.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ["games/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    # Set the repository variable GAMES_MCP_TEST_HOST (e.g. https://mcp-test.example.com) to turn previews on.
+    if: vars.GAMES_MCP_TEST_HOST != ''
+    steps:
+      - name: Wait for the preview and comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          HOST: ${{ vars.GAMES_MCP_TEST_HOST }}
+        run: |
+          url="$HOST/api/preview/$PR"
+          for i in $(seq 1 20); do
+            code=$(curl -s -o preview.json -w '%{http_code}' "$url" || echo 000)
+            if [ "$code" = 200 ] && node -e "process.exit(require('./preview.json').sha === process.env.SHA ? 0 : 1)"; then break; fi
+            if [ "$code" = 422 ]; then break; fi
+            sleep 15
+          done
+          node -e '
+            const fs = require("fs");
+            let p = {}; try { p = JSON.parse(fs.readFileSync("preview.json", "utf8")); } catch {}
+            let body = "<!-- games-preview -->\n## Preview\n\n";
+            if (!p.games || !p.games.length) {
+              body += "The game could not be previewed yet.\n\n" + (p.problems && p.problems.length ? "```\n" + p.problems.join("\n") + "\n```\n" : "The test host did not answer. It retries on your next push.");
+            } else {
+              body += "Play it before it is merged (test stage only, nothing is published):\n\n| Game | In the browser | As a plug-in (ChatGPT or Claude) |\n| --- | --- | --- |\n";
+              for (const g of p.games) body += "| " + g.name + " | " + g.page + " | `" + g.plugin + "` |\n";
+              if (p.problems && p.problems.length) body += "\nLeft out:\n```\n" + p.problems.join("\n") + "\n```\n";
+            }
+            fs.writeFileSync("comment.md", body);
+          '
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" -q '.[] | select(.body | startswith("<!-- games-preview -->")) | .id' | head -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null; else gh api "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null; fi

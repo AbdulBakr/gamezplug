@@ -1,0 +1,64 @@
+name: Publish catalog
+
+# Merge is the release: on every push to main that changes a game, a listing or the framework, the catalog is built
+# again, published on GitHub Pages (catalog.json, covers) and the platform is asked to build again, so the website
+# and the plug-ins show the change within minutes.
+on:
+  push:
+    branches: [main]
+    paths: ["games/**", "plugins/**", "catalog/**", "framework/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: node scripts/catalog.js --strict
+      - uses: actions/configure-pages@v5
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Ask the platform to build again
+        id: build
+        env:
+          HOOK: ${{ secrets.GAMES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::warning::GAMES_DEPLOY_HOOK is not set: the platform picks the change up with its next deployment."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "started=true" >> "$GITHUB_OUTPUT"
+      - name: Tell the contributor
+        if: steps.build.outputs.started == 'true' && vars.GAMES_SITE_URL != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          SITE: ${{ vars.GAMES_SITE_URL }}
+        run: |
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '.[0].number' 2>/dev/null || true)
+          [ -n "$pr" ] || exit 0
+          games=$(git diff --name-only HEAD~1 HEAD -- 'games/*/game.json' | cut -d/ -f2 | sort -u)
+          [ -n "$games" ] || exit 0
+          body="Merged and publishing. Within a few minutes:"
+          for g in $games; do body="$body"$'\n'"- $SITE/games/$g"; done
+          gh api "repos/$REPO/issues/$pr/comments" -f body="$body" > /dev/null

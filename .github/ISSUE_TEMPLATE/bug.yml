@@ -1,0 +1,18 @@
+name: Report a problem with a game
+description: A game that does not start, stops working, or plays wrongly.
+labels: ["bug"]
+body:
+  - type: input
+    id: game
+    attributes: { label: Game id, placeholder: comet-watch }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [ChatGPT, Claude, The website, npm run dev]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you did, what you expected and what happened instead." }
+    validations: { required: true }
