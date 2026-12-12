@@ -1,0 +1,32 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "comet-watch",
+  "name": "Comet Watch",
+  "summary": "A space shooter from a hilltop observatory: slide the telescope and break up the rocks drifting down on the town.",
+  "description": "A field of space rocks is drifting down towards the town, and the observatory on the hill is all that stands in the way. Slide the telescope along the hill and fire beams of light to break the rocks apart.\n\nRocks throw embers back as they break, so keep moving. Catch a falling star and the telescope fires two beams at once for a while. Clear the field to face the next, faster wave.",
+  "category": "action",
+  "tags": ["shooter", "space", "retro", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Break up every rock in the field before it reaches the hill. Each cleared field brings a faster wave.",
+    "controls": [
+      { "keys": "Left and right", "does": "Slide the telescope" },
+      { "keys": "Space or Fire", "does": "Send a beam" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "Embers fall straight down: step aside rather than out-shooting them.",
+      "Falling stars give a double beam; it is worth a detour.",
+      "Low rocks are the urgent ones."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 5,
+  "art": { "cover": "cover.svg", "alt": "An observatory dome on a hill under a starry sky, a beam of light breaking a falling rock" },
+  "prompts": ["Let's play Comet Watch", "Open a space shooter"],
+  "origin": "Moved from BizPlug's activities kit (msg2ai/bizplug-plugins, activities/comet-watch)."
+}

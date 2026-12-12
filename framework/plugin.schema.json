@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Standalone gaming plug-in listing",
+  "description": "plugins/<id>.json: a gaming MCP plug-in a developer hosts. See docs/standalone-plugins.md.",
+  "type": "object",
+  "required": ["id", "name", "summary", "url", "author", "repository"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$" },
+    "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+    "summary": { "type": "string", "minLength": 10, "maxLength": 160 },
+    "url": { "type": "string", "pattern": "^https://[a-zA-Z0-9.-]+(:\\d+)?/[^?#\\s]*$" },
+    "author": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "github": { "type": "string" } } },
+    "repository": { "type": "string", "pattern": "^https://github\\.com/[\\w.-]+/[\\w.-]+$" },
+    "page": { "type": "string", "pattern": "^https://" },
+    "games": { "type": "array", "items": { "type": "string" } },
+    "license": { "type": "string" }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "$comment": "The games the directory features first, in order. Maintainers only (see .github/CODEOWNERS).",
+  "games": ["comet-watch", "firefly-maze", "cargo-drop"]
+}

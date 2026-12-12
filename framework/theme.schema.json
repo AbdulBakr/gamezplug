@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game theme",
+  "type": "object",
+  "required": ["id", "name", "dark", "light"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$" },
+    "name": { "type": "string", "maxLength": 30 },
+    "description": { "type": "string", "maxLength": 200 },
+    "font": { "type": "string", "maxLength": 120, "pattern": "^[A-Za-z0-9 ,\"'-]+$" },
+    "dark": { "$ref": "#/$defs/tokens" },
+    "light": { "$ref": "#/$defs/tokens" }
+  },
+  "$defs": {
+    "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "tokens": {
+      "type": "object",
+      "required": ["bg", "card", "card2", "line", "fg", "muted", "a1", "a2", "ink"],
+      "additionalProperties": false,
+      "properties": {
+        "bg": { "$ref": "#/$defs/colour" }, "card": { "$ref": "#/$defs/colour" }, "card2": { "$ref": "#/$defs/colour" },
+        "line": { "$ref": "#/$defs/colour" }, "fg": { "$ref": "#/$defs/colour" }, "muted": { "$ref": "#/$defs/colour" },
+        "a1": { "$ref": "#/$defs/colour" }, "a2": { "$ref": "#/$defs/colour" }, "ink": { "$ref": "#/$defs/colour" }
+      }
+    }
+  }
+}

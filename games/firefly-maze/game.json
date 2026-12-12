@@ -1,0 +1,31 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "firefly-maze",
+  "name": "Firefly Maze",
+  "summary": "A maze chase in a hedge garden at night: collect every dew drop, dodge the beetles, and catch them while a lantern burns.",
+  "description": "You are a firefly in a walled hedge garden after dark. Dew drops line every path, and three beetles roam the hedges looking for you.\n\nLight one of the four lanterns in the corners and the beetles turn pale and slow for a few seconds: that is your moment to catch them, for more points with every one in a row. Clear the garden of dew to move on to the next night, where the beetles are a little faster.",
+  "category": "arcade",
+  "tags": ["maze", "chase", "retro", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Collect every dew drop in the garden without touching a beetle. Clear the garden to start a faster night.",
+    "controls": [
+      { "keys": "Arrow keys or WASD", "does": "Fly through the hedges" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "Save the lanterns for when the beetles close in.",
+      "Catching beetles one after another scores more each time.",
+      "A turn pressed early is taken at the next corner."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 4,
+  "art": { "cover": "cover.svg", "alt": "A glowing firefly in a dark hedge maze lined with dew drops, a lantern in the corner and a beetle nearby" },
+  "prompts": ["Let's play Firefly Maze", "Open the maze game"],
+  "origin": "Moved from BizPlug's activities kit (msg2ai/bizplug-plugins, activities/firefly-maze)."
+}

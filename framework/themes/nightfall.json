@@ -1,0 +1,9 @@
+{
+  "$schema": "../theme.schema.json",
+  "id": "nightfall",
+  "name": "Nightfall",
+  "description": "The default theme: near-black surfaces, warm off-white text and one ember accent. Lets the game's own art lead.",
+  "font": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "dark": { "bg": "#0b0d10", "card": "#13161b", "card2": "#1a1e25", "line": "#262b34", "fg": "#ece9e4", "muted": "#8d939c", "a1": "#ff6b3d", "a2": "#7cc6ff", "ink": "#0b0d10" },
+  "light": { "bg": "#f4f2ee", "card": "#ffffff", "card2": "#ebe8e2", "line": "#d9d5cd", "fg": "#17191d", "muted": "#5f6670", "a1": "#d9481b", "a2": "#1f6fb2", "ink": "#ffffff" }
+}

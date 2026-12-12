@@ -1,0 +1,33 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "cargo-drop",
+  "name": "Cargo Drop",
+  "summary": "A falling-crates puzzle: slide and turn each load into a ship's hold, and unload every row you fill from wall to wall.",
+  "description": "A crane lowers loads of crates into a ship's hold: pairs, rows of three, corners, squares and crosses. Slide each one and turn it so it lands snugly.\n\nA row filled from wall to wall is unloaded and the crates above settle. Unload several rows at once for a bigger score. Every eight rows the crane speeds up. The game ends when a load can no longer fit in the hold.",
+  "category": "puzzle",
+  "tags": ["blocks", "falling", "puzzle", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Fill rows of the hold from wall to wall to unload them. Keep going until a load no longer fits.",
+    "controls": [
+      { "keys": "Left and right", "does": "Slide the load" },
+      { "keys": "Up, space or Turn", "does": "Turn the load" },
+      { "keys": "Down", "does": "Lower it faster (a point per row)" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "The outline on the floor shows where the load will land.",
+      "Unloading four rows at once scores far more than four singles.",
+      "Keep one column open for the long loads."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 6,
+  "art": { "cover": "cover.svg", "alt": "Wooden crates stacked in a ship's hold with a crane lowering a new load" },
+  "prompts": ["Let's play Cargo Drop", "I want a puzzle game"],
+  "origin": "Moved from BizPlug's activities kit (msg2ai/bizplug-plugins, activities/cargo-drop)."
+}

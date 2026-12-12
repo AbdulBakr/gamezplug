@@ -1,0 +1,17 @@
+{
+  "name": "@msg2ai/bizplug-games",
+  "version": "1.0.0",
+  "description": "Open-source games that play inside ChatGPT and Claude: the framework, the community game directory and the tools to build, check and serve a game as an MCP plug-in.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "node scripts/check.js",
+    "check:all": "node scripts/check.js --all",
+    "new": "node scripts/new-game.js",
+    "dev": "node scripts/serve.js",
+    "catalog": "node scripts/catalog.js",
+    "test": "node --test test/*.test.js"
+  }
+}
