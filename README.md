@@ -21,7 +21,7 @@ You need [Node.js](https://nodejs.org) 22 or later. Nothing else to install.
 
 ```bash
 git clone https://github.com/<you>/games && cd games      # your fork
-npm run new -- star-catcher --template arcade --name "Star Catcher" --author "Your Name" --github you
+npm run new -- star-catcher --template arcade --category arcade --name "Star Catcher" --author "Your Name" --github you
 npm run dev                                                # http://localhost:8787/play/star-catcher
 ```
 

@@ -2,8 +2,10 @@
 
 The path from an idea to a game in the directory:
 
-1. **Start from a template.** `npm run new -- <id> --template arcade` (or `grid`). The id is the game's address:
-   lowercase letters, digits and hyphens.
+1. **Start from a template.** `npm run new -- <id> --template arcade --category puzzle` (or `--template grid`). The
+   id is the game's address: lowercase letters, digits and hyphens. The category is one of `action`, `adventure`,
+   `arcade`, `puzzle`, `strategy`, `simulation`, `word`, `trivia`, `learning`, `casual`, `kids-and-family`, `music`,
+   `sports`, `racing` and `card-and-board`; players filter the directory by it.
 2. **Build and test it locally.** `npm run dev` and open `http://localhost:8787/play/<id>`. Try it in a narrow window
    too: on a phone the runtime shows touch buttons under the board. To try it inside ChatGPT or Claude before anyone
    reviews it, see [docs/standalone-plugins.md](docs/standalone-plugins.md).
