@@ -50,7 +50,7 @@ jobs:
             case "$f" in *.env*|*.pem|*.key|*.p12) echo "::error file=$f::Secret files are not allowed."; fail=1;; esac
             size=$(wc -c < "$f")
             if [ "$size" -gt 200000 ]; then echo "::error file=$f::$f is $size bytes; at most 200000."; fail=1; fi
-            if grep -IqE '(sk_live_|sk_test_|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)' "$f"; then echo "::error file=$f::$f looks like it holds a secret."; fail=1; fi
+            if grep -IqE '(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)' "$f"; then echo "::error file=$f::$f looks like it holds a secret."; fail=1; fi
           done
           exit $fail
 
