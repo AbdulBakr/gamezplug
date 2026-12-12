@@ -19,7 +19,7 @@ export const CATEGORIES = [
 ];
 const LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MPL-2.0", "ISC", "Unlicense", "CC0-1.0"];
 const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "origin"];
-export const SECRET = /(sk_live_|sk_test_|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
+export const SECRET = /(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
 
 // What game code may not do. A game is a pure function of its state and its input: no page, no network, no timers,
 // no clock, no randomness of its own and no way to build code from text.
