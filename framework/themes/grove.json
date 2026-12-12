@@ -1,0 +1,9 @@
+{
+  "$schema": "../theme.schema.json",
+  "id": "grove",
+  "name": "Grove",
+  "description": "Calm greens for puzzle and word games.",
+  "font": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "dark": { "bg": "#0c110e", "card": "#131a15", "card2": "#1a231c", "line": "#26332a", "fg": "#e6ede7", "muted": "#8a9a8e", "a1": "#7fd18b", "a2": "#e8c26a", "ink": "#0c110e" },
+  "light": { "bg": "#f2f5f1", "card": "#ffffff", "card2": "#e6ece5", "line": "#d0dbd0", "fg": "#14201a", "muted": "#566a5c", "a1": "#2f8a42", "a2": "#a5731a", "ink": "#ffffff" }
+}

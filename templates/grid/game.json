@@ -1,0 +1,24 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "GAME_ID",
+  "name": "GAME_NAME",
+  "summary": "One line about your game, for cards and search results.",
+  "description": "What the game is, in a few sentences.\n\nA blank line starts a new paragraph.",
+  "category": "puzzle",
+  "tags": ["grid", "keyboard", "touch"],
+  "author": { "name": "AUTHOR_NAME", "github": "AUTHOR_GITHUB" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Light every tile on the board to clear the level.",
+    "controls": [
+      { "keys": "Arrow keys", "does": "Move the cursor" }, { "keys": "Space or Flip", "does": "Flip a tile and its neighbours" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": ["Replace these with your own tips."]
+  },
+  "theme": "grove",
+  "layout": "stacked",
+  "minutes": 2,
+  "art": { "cover": "cover.svg", "alt": "Describe your cover art for people who cannot see it" }
+}
