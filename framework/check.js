@@ -7,12 +7,17 @@ import { svgProblems } from "./svg.js";
 export const LIMITS = { code: 48_000, shapes: 4000, playSteps: 3600, playMs: 5000 };
 export const CATEGORIES = [
   { id: "action", name: "Action" },
+  { id: "adventure", name: "Adventure" },
   { id: "arcade", name: "Arcade" },
   { id: "puzzle", name: "Puzzle" },
   { id: "strategy", name: "Strategy" },
+  { id: "simulation", name: "Simulation" },
   { id: "word", name: "Word" },
   { id: "trivia", name: "Trivia" },
+  { id: "learning", name: "Learning" },
   { id: "casual", name: "Casual" },
+  { id: "kids-and-family", name: "Kids & family" },
+  { id: "music", name: "Music & rhythm" },
   { id: "sports", name: "Sports" },
   { id: "racing", name: "Racing" },
   { id: "card-and-board", name: "Card & board" },

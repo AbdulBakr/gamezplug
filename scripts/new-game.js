@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Starts a new game from a template.
 //
-//   npm run new -- <id> [--template arcade|grid] [--name "My Game"] [--author "Your name"] [--github you]
+//   npm run new -- <id> [--template arcade|grid] [--category puzzle] [--name "My Game"] [--author "Your name"] [--github you]
 //
 // Copies templates/<template>/ to games/<id>/, fills in the id, the name and the author, and checks it. Then run
 // `npm run dev` and open http://localhost:8787/play/<id>.
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { CATEGORIES } from "../framework/check.js";
 
 const root = resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -26,6 +27,11 @@ if (!existsSync(from)) {
   console.error(`No template "${template}". Templates: ${readdirSync(join(root, "templates")).join(", ")}.`);
   process.exit(2);
 }
+const category = opt("--category", "");
+if (category && !CATEGORIES.some((c) => c.id === category)) {
+  console.error(`No category "${category}". Categories: ${CATEGORIES.map((c) => c.id).join(", ")}.`);
+  process.exit(2);
+}
 const to = join(root, "games", id);
 if (existsSync(to)) {
   console.error(`games/${id} already exists.`);
@@ -37,6 +43,7 @@ const github = opt("--github", "");
 cpSync(from, to, { recursive: true });
 const metaPath = join(to, "game.json");
 const meta = JSON.parse(readFileSync(metaPath, "utf8").replace("GAME_ID", id).replace("GAME_NAME", name.replace(/"/g, "")).replace("AUTHOR_NAME", author.replace(/"/g, "")));
+if (category) meta.category = category;
 if (github) meta.author.github = github;
 else delete meta.author.github;
 writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n");

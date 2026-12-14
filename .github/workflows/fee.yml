@@ -1,0 +1,37 @@
+name: Production fee
+
+# A pull request that adds a new game goes to production once its author has paid the one-time production fee from
+# the developer dashboard on the website. This check asks the website whether it is paid; it runs again when the
+# website labels the pull request "production-fee-paid". Updates to a game that is already live need no fee.
+# Nothing from the pull request is checked out or run here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ["games/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fee-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  fee:
+    runs-on: ubuntu-latest
+    # Set the repository variable GAMES_FEE_CHECK to "on" (and GAMES_SITE_URL) to turn the check on.
+    if: vars.GAMES_FEE_CHECK == 'on' && vars.GAMES_SITE_URL != ''
+    steps:
+      - name: Ask the website
+        env:
+          SITE: ${{ vars.GAMES_SITE_URL }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(curl -fsS --retry 3 --max-time 20 "$SITE/api/submissions/$PR")
+          echo "$body"
+          required=$(echo "$body" | jq -r .required)
+          paid=$(echo "$body" | jq -r .paid)
+          if [ "$required" != "true" ]; then echo "No new game: no fee needed."; exit 0; fi
+          if [ "$paid" = "true" ]; then echo "The production fee is paid."; exit 0; fi
+          echo "::error::This pull request adds a new game. Its author sends it to production from $SITE/developer (a one-time fee). The check passes once it is paid."
+          exit 1
