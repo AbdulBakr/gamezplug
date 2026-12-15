@@ -1,0 +1,31 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "canyon-glide",
+  "name": "Canyon Glide",
+  "summary": "A 3D flight through a desert canyon at dusk: thread the golden hoops and dodge the rock pillars.",
+  "description": "Your glider rides the warm air down a winding desert canyon as the sun sets. Golden hoops hang in the air ahead: fly through them to score, and keep a streak going for a bigger combo.\n\nRock pillars rise from the canyon floor. Steer around them or climb over the low ones. The air gets faster the longer you stay up.",
+  "category": "racing",
+  "tags": ["3d", "flying", "arcade", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Fly through as many hoops as you can and keep the glider in the air. Three crashes and the flight is over.",
+    "controls": [
+      { "keys": "Left and right", "does": "Steer" },
+      { "keys": "Up and down", "does": "Climb and dive" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "The shadow under the glider shows where you are over the floor.",
+      "Hoops in a row build a combo up to five times the points.",
+      "Low pillars can be cleared by climbing; tall ones need a turn."
+    ]
+  },
+  "theme": "synthwave",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 4,
+  "art": { "cover": "cover.svg", "alt": "A white glider flying down a low-poly desert canyon at sunset towards golden hoops and rock pillars" },
+  "prompts": ["Let's play Canyon Glide", "Open a 3D flying game"]
+}

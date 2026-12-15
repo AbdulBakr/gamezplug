@@ -70,7 +70,41 @@ hex colours.
 `ctx.kit` (framework/kit.js) has pure helpers: `clamp`, `lerp`, `dist`, `overlap(a, b)` and `circleBox(cx, cy, r, box)`
 for collisions, `grid(w, h, fill)`, `int(rand, lo, hi)`, `pick(rand, list)`, `shuffle(rand, list)`, `steps(seconds)`,
 countdowns (`timer(s, key, seconds)`, `tick(s, key)`, `secondsLeft(s, key)`), and `shape.*` builders including
-`shape.bar` (a progress bar on the board) and `shape.banner` (a message panel).
+`shape.bar` (a progress bar on the board) and `shape.banner` (a message panel), and `d3`, the 3D renderer (below).
+
+## 3D games
+
+A 3D game is still a pure function that returns shapes. `ctx.kit.d3` is a small software renderer: build a scene
+from meshes, point a camera at it, and `kit.d3.render(camera, meshes, options)` returns the visible faces as `poly`
+shapes, shaded by a light, faded into fog and sorted from far to near. Nothing changes in the runtime, the card or the
+checks, so a 3D game plays in ChatGPT, Claude and the browser like any other, and its first frame is a picture.
+
+```js
+var cam = kit.d3.camera({ x: 0, y: 3, z: -6, pitch: -0.3, fov: 65, far: 60, width: 240, height: 320 });
+var faces = kit.d3.render(cam, [
+  kit.d3.plane(0, 0, 20, 8, 60, "#2b3556"),            // the floor
+  kit.d3.box(s.x, 0.5, 0, 1, 1, 1, "#5fd4ff"),        // the player
+  kit.d3.sphere(0, 0.6, 12, 0.4, "#ffd84a", { detail: 1 }),
+], { fog: "#1e2742", fogStart: 20, fogEnd: 58 });
+return [["rect", 0, 0, 240, 320, "#141a2e"]].concat(faces);
+```
+
+- **Axes:** x to the right, y up, z away from a camera with yaw 0. A camera has x, y, z, `yaw` (turn right),
+  `pitch` (look up), `fov` in degrees, `near`, `far` and the board's `width` and `height`.
+- **Meshes**, each centred on x, y, z, with options `yaw`, `pitch`, `roll`, `scale` and `colours` (one per face):
+  `box(x, y, z, w, h, d, colour)`, `pyramid(x, y, z, w, h, d, colour)`, `cylinder(x, y, z, r, h, colour, { sides, top })`
+  (a cone with `top: 0`), `sphere(x, y, z, r, colour, { detail })`, `plane(x, y, z, w, d, colour)` (flat on the ground),
+  `ring(x, y, z, r, thickness, colour)` (an upright hoop), and `mesh(points, faces, colour, options)` for your own
+  models (`twoSided: true` for flat ones, `convex: true` for closed convex solids).
+- **render options:** `light` (the way light comes from, `[x, y, z]`), `ambient` (0 to 1), `fog` (a hex colour),
+  `fogStart`, `fogEnd`, `maxFaces` (at most 3,000). Shading and fog need hex colours; a theme colour is painted flat.
+- **Also:** `project(camera, x, y, z)` gives `[x, y, depth]` on the board (or null behind the camera), for shadows,
+  labels and markers; `tint(colour, t)` and `mix(a, b, t)` for hex colours.
+- **Budget:** a frame is still at most 4,000 shapes. Low-poly scenes of a few hundred faces play smoothly on a phone;
+  `npm run check` reports the most shapes a frame used.
+
+Start from the 3D template: `npm run new -- my-game --template 3d`. [Canyon Glide](../games/canyon-glide/) is a full
+example.
 
 ## What a game may not do
 

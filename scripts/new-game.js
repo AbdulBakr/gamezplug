@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Starts a new game from a template.
 //
-//   npm run new -- <id> [--template arcade|grid] [--category puzzle] [--name "My Game"] [--author "Your name"] [--github you]
+//   npm run new -- <id> [--template arcade|grid|3d] [--category puzzle] [--name "My Game"] [--author "Your name"] [--github you]
 //
 // Copies templates/<template>/ to games/<id>/, fills in the id, the name and the author, and checks it. Then run
 // `npm run dev` and open http://localhost:8787/play/<id>.

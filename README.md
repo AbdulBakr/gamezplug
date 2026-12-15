@@ -12,6 +12,7 @@ from `main`, so a merged pull request is a published game, theme or layout, live
 | [Comet Watch](games/comet-watch/) | Action | Slide the observatory's telescope and break up the rocks drifting down on the town. |
 | [Firefly Maze](games/firefly-maze/) | Arcade | Collect the dew in a hedge garden at night, and catch the beetles while a lantern burns. |
 | [Cargo Drop](games/cargo-drop/) | Puzzle | Slide and turn crates into a ship's hold, and unload every full row. |
+| [Canyon Glide](games/canyon-glide/) | Racing | A 3D flight down a desert canyon at dusk: thread the golden hoops and dodge the rock pillars. |
 
 The first three games were moved here from BizPlug's activities kit ([msg2ai/bizplug-plugins](https://github.com/msg2ai/bizplug-plugins/tree/main/activities)).
 
@@ -36,18 +37,18 @@ A game is one pure function, `function game(ctx)`, that returns its size, its co
 everything else: the frame loop, the keyboard and the touch pad, painting, and the components around the board
 (score, best, level, lives, timer, progress, pause, restart, back to the directory). A game never touches the page,
 the network, a timer or the clock, which is what lets it run safely inside a chat. [framework/README.md](framework/README.md)
-is the full contract.
+is the full contract. 3D games work the same way: `ctx.kit.d3` renders a scene of meshes into shapes, and `npm run new -- my-game --template 3d` starts one.
 
 ## What is here
 
 ```
 games/<id>/          one folder per game: game.json (metadata), game.js (the game), cover.svg (artwork), README.md
-templates/           starter games: arcade (catch things, every HUD component) and grid (a tile puzzle)
+templates/           starter games: arcade (catch things, every HUD component), grid (a tile puzzle) and 3d (a lane runner)
 community/themes/    community themes: <id>.json, or <id>/ with theme.json and its header and footer pictures (THEMES.md)
 community/layouts/   community layouts, one folder each: layout.json, layout.js and layout.css (LAYOUTS.md)
 framework/           the runtime, the kit, the standard themes and layouts, the card, the MCP server, the checks
   runtime.js           runs a game in a page: loop, input, painting and the HUD components
-  kit.js               pure helpers every game gets as ctx.kit (collisions, grids, timers, shapes)
+  kit.js               pure helpers every game gets as ctx.kit (collisions, grids, timers, shapes, 3D)
   themes/              the standard colour themes (nightfall, arcade, grove, synthwave, overclock), dark and light
   runtime.css          the player's look
   layouts/             the standard layouts (stacked, side, compact, arena, handheld), each a package
