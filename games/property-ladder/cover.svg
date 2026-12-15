@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<rect x="0" y="0" width="640" height="360" fill="#121829"/>
+<circle cx="46" cy="40" r="1.4" fill="#c9d3ee80"/>
+<circle cx="118" cy="74" r="1" fill="#c9d3ee80"/>
+<circle cx="176" cy="30" r="1.2" fill="#c9d3ee80"/>
+<circle cx="262" cy="58" r="0.9" fill="#c9d3ee80"/>
+<circle cx="330" cy="26" r="1.1" fill="#c9d3ee80"/>
+<circle cx="92" cy="120" r="0.8" fill="#c9d3ee80"/>
+<circle cx="214" cy="104" r="0.9" fill="#c9d3ee80"/>
+<circle cx="404" cy="52" r="15" fill="#e9e4cf"/>
+<circle cx="410" cy="47" r="13" fill="#121829"/>
+<rect x="30" y="332.8" width="88.8" height="39.2" rx="8" fill="#1f283e"/>
+<rect x="30" y="332.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="38" y="258.8" width="72.8" height="72.8" rx="11.2" fill="#c3b9a6"/>
+<rect x="38" y="256" width="72.8" height="72.8" rx="11.2" fill="#f4e7cf"/>
+<rect x="46.4" y="312" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<line x1="74.4" y1="274.2" x2="70.2" y2="267.2" stroke="#7a5a3a" stroke-width="1.68" stroke-linecap="round"/>
+<line x1="74.4" y1="274.2" x2="80" y2="267.2" stroke="#7a5a3a" stroke-width="1.68" stroke-linecap="round"/>
+<polygon points="49.2,312 99.6,312 74.4,274.2" fill="#f08a3e"/>
+<polygon points="74.4,274.2 99.6,312 85.6,312" fill="#d86f27"/>
+<polygon points="67.4,312 81.4,312 74.4,291" fill="#6b3410"/>
+<text x="74.4" y="321.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Tent</text>
+<rect x="127" y="295.8" width="88.8" height="76.2" rx="8" fill="#1c2438"/>
+<rect x="127" y="295.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="135" y="221.8" width="72.8" height="72.8" rx="11.2" fill="#a9bdaa"/>
+<rect x="135" y="219" width="72.8" height="72.8" rx="11.2" fill="#d3ecd5"/>
+<rect x="143.4" y="275" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<rect x="146.2" y="265.2" width="50.4" height="4.2" rx="1.4" fill="#555b66"/>
+<rect x="151.8" y="247" width="39.2" height="18.2" rx="2.8" fill="#3aa59a"/>
+<polygon points="149,248.4 193.8,248.4 188.2,238.6 154.6,238.6" fill="#2d6b8f"/>
+<rect x="157.4" y="252.6" width="12.6" height="8.4" rx="1.4" fill="#dff4ff"/>
+<rect x="177" y="251.2" width="8.4" height="14" rx="1.4" fill="#f2c14e"/>
+<circle cx="158.8" cy="270.8" r="4.76" fill="#2b2f36"/>
+<circle cx="184" cy="270.8" r="4.76" fill="#2b2f36"/>
+<circle cx="158.8" cy="270.8" r="1.82" fill="#aab3bd"/>
+<circle cx="184" cy="270.8" r="1.82" fill="#aab3bd"/>
+<text x="171.4" y="284.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Tiny home</text>
+<rect x="224" y="258.8" width="88.8" height="113.2" rx="8" fill="#1f283e"/>
+<rect x="224" y="258.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="232" y="184.8" width="72.8" height="72.8" rx="11.2" fill="#a6b6c5"/>
+<rect x="232" y="182" width="72.8" height="72.8" rx="11.2" fill="#cfe3f6"/>
+<rect x="240.4" y="238" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<rect x="241.8" y="221.2" width="53.2" height="16.8" fill="#e9e1cf"/>
+<polygon points="237.6,222.6 299.2,222.6 288,207.2 248.8,207.2" fill="#4d6a8a"/>
+<rect x="255.8" y="224" width="25.2" height="14" fill="#d6ccb4"/>
+<line x1="256.5" y1="224" x2="256.5" y2="238" stroke="#8a7a60" stroke-width="1.68" stroke-linecap="round"/>
+<line x1="280.3" y1="224" x2="280.3" y2="238" stroke="#8a7a60" stroke-width="1.68" stroke-linecap="round"/>
+<rect x="264.2" y="225.4" width="8.4" height="12.6" rx="1.4" fill="#7a4a2a"/>
+<rect x="244.6" y="225.4" width="8.4" height="7" rx="1.4" fill="#9ed0f0"/>
+<rect x="283.8" y="225.4" width="8.4" height="7" rx="1.4" fill="#9ed0f0"/>
+<text x="268.4" y="247.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Bungalow</text>
+<rect x="321" y="221.8" width="88.8" height="150.2" rx="8" fill="#1c2438"/>
+<rect x="321" y="221.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="329" y="147.8" width="72.8" height="72.8" rx="11.2" fill="#b1abc2"/>
+<rect x="329" y="145" width="72.8" height="72.8" rx="11.2" fill="#ddd6f3"/>
+<rect x="337.4" y="201" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<rect x="341.6" y="171.6" width="33.6" height="29.4" fill="#a8c5e2"/>
+<polygon points="337.4,173 379.4,173 358.4,156.2" fill="#3d4b63"/>
+<rect x="375.2" y="182.8" width="16.8" height="18.2" fill="#93b6d8"/>
+<rect x="373.8" y="180" width="19.6" height="4.2" rx="1.4" fill="#3d4b63"/>
+<rect x="378" y="187" width="11.2" height="14" fill="#eef3f8"/>
+<line x1="378" y1="191.2" x2="389.2" y2="191.2" stroke="#c5d3e0" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="378" y1="196.1" x2="389.2" y2="196.1" stroke="#c5d3e0" stroke-width="1.12" stroke-linecap="round"/>
+<rect x="345.8" y="175.8" width="8.4" height="7" rx="1.4" fill="#fff4c2"/>
+<rect x="362.6" y="175.8" width="8.4" height="7" rx="1.4" fill="#fff4c2"/>
+<rect x="345.8" y="188.4" width="8.4" height="7" rx="1.4" fill="#fff4c2"/>
+<rect x="362.6" y="188.4" width="8.4" height="12.6" rx="1.4" fill="#b5523b"/>
+<text x="365.4" y="210.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Family home</text>
+<rect x="418" y="184.8" width="88.8" height="187.2" rx="8" fill="#1f283e"/>
+<rect x="418" y="184.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="426" y="110.8" width="72.8" height="72.8" rx="11.2" fill="#c2a2af"/>
+<rect x="426" y="108" width="72.8" height="72.8" rx="11.2" fill="#f3cbdb"/>
+<rect x="434.4" y="164" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<rect x="433" y="138.8" width="58.8" height="25.2" fill="#e9dcc6"/>
+<rect x="431.6" y="134.6" width="61.6" height="5.6" rx="1.4" fill="#8a7560"/>
+<polygon points="448.4,140.2 476.4,140.2 462.4,126.2" fill="#cdbb9c"/>
+<line x1="451.9" y1="140.2" x2="451.9" y2="162.6" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+<line x1="458.9" y1="140.2" x2="458.9" y2="162.6" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+<line x1="465.9" y1="140.2" x2="465.9" y2="162.6" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+<line x1="472.9" y1="140.2" x2="472.9" y2="162.6" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+<rect x="437.2" y="143" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="437.2" y="152.8" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="444.2" y="143" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="444.2" y="152.8" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="475" y="143" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="475" y="152.8" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="482" y="143" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="482" y="152.8" width="5.6" height="7" fill="#8fc6ea"/>
+<rect x="459.6" y="152.8" width="5.6" height="11.2" fill="#5a3a2a"/>
+<rect x="449.8" y="162.6" width="25.2" height="2.24" fill="#cfc6b4"/>
+<text x="462.4" y="173.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Mansion</text>
+<rect x="515" y="147.8" width="88.8" height="224.2" rx="8" fill="#1c2438"/>
+<rect x="515" y="147.8" width="88.8" height="3" rx="2" fill="#2a3550"/>
+<rect x="523" y="73.8" width="72.8" height="72.8" rx="11.2" fill="#99b7be"/>
+<rect x="523" y="71" width="72.8" height="72.8" rx="11.2" fill="#bfe5ee"/>
+<rect x="531.4" y="127" width="56" height="4.2" rx="2.1" fill="#7fb069"/>
+<rect x="534.2" y="108.8" width="14" height="18.2" fill="#86b6de"/>
+<rect x="569.2" y="94.8" width="14" height="32.2" fill="#5b8fc0"/>
+<rect x="549.6" y="79.4" width="19.6" height="47.6" fill="#6fa8dc"/>
+<line x1="549.6" y1="85" x2="569.2" y2="85" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="91.16" x2="569.2" y2="91.16" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="97.32" x2="569.2" y2="97.32" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="103.48" x2="569.2" y2="103.48" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="109.64" x2="569.2" y2="109.64" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="115.8" x2="569.2" y2="115.8" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="549.6" y1="121.96" x2="569.2" y2="121.96" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="559.4" y1="79.4" x2="559.4" y2="127" stroke="#d4ebff" stroke-width="1.12" stroke-linecap="round"/>
+<line x1="569.2" y1="100.4" x2="583.2" y2="100.4" stroke="#c0dcf5" stroke-width="0.98" stroke-linecap="round"/>
+<line x1="569.2" y1="106.7" x2="583.2" y2="106.7" stroke="#c0dcf5" stroke-width="0.98" stroke-linecap="round"/>
+<line x1="569.2" y1="113" x2="583.2" y2="113" stroke="#c0dcf5" stroke-width="0.98" stroke-linecap="round"/>
+<line x1="569.2" y1="119.3" x2="583.2" y2="119.3" stroke="#c0dcf5" stroke-width="0.98" stroke-linecap="round"/>
+<line x1="559.4" y1="79.4" x2="559.4" y2="73.1" stroke="#555b66" stroke-width="1.4" stroke-linecap="round"/>
+<circle cx="559.4" cy="73.52" r="1.54" fill="#e5484d"/>
+<text x="559.4" y="136.8" fill="#3b3b3b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="8.68" font-weight="700" text-anchor="middle" dominant-baseline="middle">Skyscraper</text>
+<line x1="386.4" y1="157.6" x2="386.4" y2="173" stroke="#6b4f35" stroke-width="2.1" stroke-linecap="round"/>
+<rect x="366.8" y="139.4" width="39.2" height="18.2" rx="4.2" fill="#e5484d"/>
+<text x="386.4" y="148.5" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="7.7" font-weight="700" text-anchor="middle" dominant-baseline="middle">For sale</text>
+<rect x="0" y="350" width="640" height="10" fill="#0d1220"/>
+</svg>

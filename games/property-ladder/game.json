@@ -1,0 +1,56 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "property-ladder",
+  "name": "Property Ladder",
+  "summary": "A home-merging puzzle: trade up from a tent to a skyscraper, and sell to buyers at the right place and time.",
+  "description": "Homes arrive one at a time on a small board of lots. Slide them with the arrows: two of the same home trade up into the next one, from a tent and a cabin all the way to a skyscraper and a moon base.\n\nBuyers stop by wanting a home you have, and pay about twice what it is worth. A home on the lake or in the park sells for half as much again, and the market moves from cold to steady, hot and a housing boom that pays double. Selling also frees a space. The game ends when no home can move and none can be sold.",
+  "category": "puzzle",
+  "tags": [
+    "merge",
+    "homes",
+    "puzzle",
+    "keyboard",
+    "touch"
+  ],
+  "author": {
+    "name": "AbdulBakr",
+    "github": "AbdulBakr"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Trade your homes up the ladder and sell them to buyers, to end with the highest net worth.",
+    "controls": [
+      {
+        "keys": "Arrow keys",
+        "does": "Slide every home one way"
+      },
+      {
+        "keys": "Space or Sell",
+        "does": "Sell the home with the For sale sign"
+      },
+      {
+        "keys": "P or Escape",
+        "does": "Pause"
+      }
+    ],
+    "tips": [
+      "Keep your best home in a corner and build towards it.",
+      "A buyer who wants the lake or the park only takes a home standing there.",
+      "A cold market pays less: if the buyer has moves left, a hot market or a boom pays more."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 5,
+  "art": {
+    "cover": "cover.svg",
+    "alt": "Homes climbing a staircase from a tent to a skyscraper at night, with a For sale sign on the family home"
+  },
+  "prompts": [
+    "Let's play Property Ladder",
+    "I want a real estate game",
+    "Play a merging puzzle"
+  ]
+}
