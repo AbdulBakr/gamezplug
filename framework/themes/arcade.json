@@ -4,6 +4,10 @@
   "name": "Arcade",
   "description": "High contrast for fast action games: pure black, bright yellow and cyan.",
   "font": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
-  "dark": { "bg": "#000000", "card": "#0d0d0d", "card2": "#171717", "line": "#2a2a2a", "fg": "#f5f5f5", "muted": "#9a9a9a", "a1": "#ffd400", "a2": "#00e0ff", "ink": "#000000" },
-  "light": { "bg": "#fafafa", "card": "#ffffff", "card2": "#efefef", "line": "#d4d4d4", "fg": "#0a0a0a", "muted": "#555555", "a1": "#b38f00", "a2": "#0088a3", "ink": "#ffffff" }
+  "borders": {"width": 2, "style": "solid", "corners": "square"},
+  "buttons": {"shape": "square", "fill": "solid", "case": "upper"},
+  "header": {"band": {"pattern": "stripes", "colors": ["#ffd400", "#000000", "#00e0ff", "#000000"]}, "height": 32},
+  "motion": {"intro": "pop", "buttons": "bounce", "score": "pop"},
+  "dark": {"bg": "#000000", "card": "#0d0d0d", "card2": "#171717", "line": "#2a2a2a", "fg": "#f5f5f5", "muted": "#9a9a9a", "a1": "#ffd400", "a2": "#00e0ff", "ink": "#000000"},
+  "light": {"bg": "#fafafa", "card": "#ffffff", "card2": "#efefef", "line": "#d4d4d4", "fg": "#0a0a0a", "muted": "#555555", "a1": "#b38f00", "a2": "#0088a3", "ink": "#ffffff"}
 }

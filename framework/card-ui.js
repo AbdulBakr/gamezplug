@@ -210,6 +210,14 @@
       "</div></article>"
     );
   }
+  // A theme's header or footer: a band, a picture (a data: address the theme's checks passed) and a footer line.
+  function part(g, which) {
+    var p = D.themes && D.themes[g.theme] && D.themes[g.theme][which];
+    if (!p) return "";
+    var img = p.src && /^data:image\/(svg\+xml|png);base64,/.test(p.src) ? '<img src="' + esc(p.src) + '" alt="">' : "";
+    var text = which === "footer" && p.text ? "<span>" + esc(p.text) + "</span>" : "";
+    return '<div class="th-' + which + '" aria-hidden="' + (text ? "false" : "true") + '">' + img + text + "</div>";
+  }
   function backIcon() {
     return '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
@@ -222,7 +230,7 @@
     document.documentElement.setAttribute("data-mode", theme());
     var g = state.game && byId[state.game];
     if (state.view === "play" && g) {
-      app.innerHTML = '<div class="playwrap" data-layout="' + esc(g.layout) + '" data-theme="' + esc(g.theme) + '"><div class="playtitle"><b>' + esc(g.name) + '</b><span class="after" data-after></span></div><div data-player></div></div>';
+      app.innerHTML = '<div class="playwrap" data-layout="' + esc(g.layout) + '" data-theme="' + esc(g.theme) + '">' + part(g, "header") + '<div class="playtitle"><b>' + esc(g.name) + '</b><span class="after" data-after></span></div><div data-player></div>' + part(g, "footer") + "</div>";
       player = RT.player(app.querySelector("[data-player]"), {
         factory: GAMES[g.id],
         name: g.name,
@@ -238,7 +246,7 @@
         },
       });
     } else if (state.view === "detail" && g) {
-      app.innerHTML = '<div data-theme="' + esc(g.theme) + '">' + detail(g) + "</div>";
+      app.innerHTML = '<div data-theme="' + esc(g.theme) + '">' + part(g, "header") + detail(g) + part(g, "footer") + "</div>";
     } else {
       state.view = "directory";
       app.innerHTML = directory();

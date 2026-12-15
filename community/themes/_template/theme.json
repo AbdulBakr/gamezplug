@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../framework/theme.schema.json",
+  "id": "my-theme",
+  "name": "My Theme",
+  "description": "One sentence: the look and the kind of games it suits.",
+  "author": { "name": "Your Name", "github": "your-github-username" },
+  "version": "1.0.0",
+  "font": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "fonts": { "display": "\"Trebuchet MS\", \"Avenir Next\", sans-serif" },
+  "borders": { "width": 2, "style": "solid", "corners": "round" },
+  "buttons": {
+    "shape": "pill",
+    "fill": "solid",
+    "case": "upper",
+    "dark": { "bg": "#ffb020", "fg": "#14100a" },
+    "light": { "bg": "#9a5b00", "fg": "#ffffff" }
+  },
+  "header": { "image": "header.svg", "band": { "pattern": "lines", "colors": ["#2a1d0e", "#14100a"] }, "height": 72, "motion": "float" },
+  "footer": { "band": { "pattern": "dots", "colors": ["#ffb020", "#ff6b3d", "#7cc6ff"] }, "height": 24, "text": "Made with My Theme" },
+  "motion": { "intro": "rise", "buttons": "pulse", "score": "pop" },
+  "dark": { "bg": "#14100a", "card": "#1e1810", "card2": "#2a2115", "line": "#3d3020", "fg": "#f6ecdc", "muted": "#b09a7c", "a1": "#ffb020", "a2": "#7cc6ff", "ink": "#14100a" },
+  "light": { "bg": "#fbf6ee", "card": "#ffffff", "card2": "#f1e8da", "line": "#dccbb2", "fg": "#20170c", "muted": "#6b5a43", "a1": "#9a5b00", "a2": "#1f6fb2", "ink": "#ffffff" }
+}

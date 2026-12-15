@@ -2,7 +2,7 @@
 // Checks games, themes and layouts the way the pull request check does.
 //
 //   npm run check -- games/my-game                    one game
-//   npm run check -- community/themes/my-theme.json   one community theme
+//   npm run check -- community/themes/my-theme.json   one community theme (or community/themes/my-theme, a folder)
 //   npm run check -- community/layouts/my-layout      one community layout
 //   npm run check:all                                  every game, theme, layout and plug-in listing
 //
@@ -38,9 +38,9 @@ if (!dirs.length && !community.length && !all) {
 let failed = 0;
 // A theme or layout named on its own: its problems are in the lists read above.
 for (const c of community) {
-  const m = /^community\/(themes\/([a-z][a-z0-9-]*)\.json|layouts\/([a-z][a-z0-9-]*))$/.exec(c);
+  const m = /^community\/(themes\/([a-z][a-z0-9-]*)(?:\.json)?|layouts\/([a-z][a-z0-9-]*))$/.exec(c);
   if (!m) {
-    console.log(`✗ ${c}: a theme is community/themes/<id>.json and a layout is community/layouts/<id>.`);
+    console.log(`✗ ${c}: a theme is community/themes/<id>.json or community/themes/<id>/, and a layout is community/layouts/<id>.`);
     failed++;
     continue;
   }

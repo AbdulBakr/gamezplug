@@ -4,7 +4,7 @@
 
 - [ ] A new game in `games/<id>/`
 - [ ] A change to my game in `games/<id>/` (I raised `version`)
-- [ ] A community theme in `community/themes/<id>.json` (or a change to mine, with `version` raised)
+- [ ] A community theme in `community/themes/<id>.json` or `community/themes/<id>/` (or a change to mine, with `version` raised)
 - [ ] A community layout in `community/layouts/<id>/` (or a change to mine, with `version` raised)
 - [ ] A standalone plug-in listing in `plugins/<id>.json`
 
@@ -13,7 +13,7 @@
 
 ## Checklist
 
-- [ ] `npm run check -- <path>` passes on my computer (`games/<id>`, `community/themes/<id>.json` or `community/layouts/<id>`)
+- [ ] `npm run check -- <path>` passes on my computer (`games/<id>`, `community/themes/<id>`, `community/themes/<id>.json` or `community/layouts/<id>`)
 - [ ] I tried it with `npm run dev` on a computer and on a phone-sized window, in dark and light
 - [ ] It is my own work: no name, characters, art, levels or look copied from an existing game or brand
 - [ ] It is open source (MIT, or the license in `game.json`), and I may publish everything in it

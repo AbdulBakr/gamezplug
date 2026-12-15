@@ -6,7 +6,7 @@ within about fifteen minutes of the merge, with no release:
 | What | Where | Guide |
 | --- | --- | --- |
 | A game | `games/<id>/` | This page |
-| A theme (colours, dark and light) | `community/themes/<id>.json` | [THEMES.md](THEMES.md) |
+| A theme (colours, fonts, borders, buttons, header, footer, animations) | `community/themes/<id>.json` or `community/themes/<id>/` | [THEMES.md](THEMES.md) |
 | A layout (how the player is arranged) | `community/layouts/<id>/` | [LAYOUTS.md](LAYOUTS.md) |
 
 One of them per pull request. The five standard themes and five standard layouts are maintained with the framework.

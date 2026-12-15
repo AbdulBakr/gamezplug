@@ -4,10 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
-import { LAYOUTS, codeProblems, layoutProblems, metaProblems, playProblems, themeProblems } from "../framework/check.js";
+import { LAYOUTS, checkCommunityTheme, codeProblems, layoutProblems, metaProblems, playProblems, themeImageProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { createServer } from "../framework/mcp.js";
-import { cardHtml, layoutCss } from "../framework/card.js";
+import { cardHtml, layoutCss, styleCss, themeCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -168,4 +168,63 @@ test("the repository's standard themes and layouts are in the bundle", () => {
   for (const id of ["nightfall", "arcade", "grove", "synthwave", "overclock"]) assert.ok(b.themes.some((t) => t.id === id && t.builtIn), id);
   assert.deepEqual(b.layouts.filter((l) => l.builtIn).map((l) => l.id), LAYOUTS);
   assert.deepEqual(b.problems, []);
+});
+
+const look = {
+  fonts: { display: "\"Trebuchet MS\", sans-serif" },
+  borders: { width: 2, style: "glow", corners: "round" },
+  buttons: { shape: "pill", fill: "glow", case: "upper", dark: { bg: "#ff3fa4", fg: "#120b1f" }, light: { bg: "#c2177a", fg: "#ffffff" } },
+  header: { band: { pattern: "lines", colors: ["#ff3fa4", "#2de2e6"] }, height: 40, motion: "shimmer" },
+  footer: { band: { pattern: "dots", colors: ["#2de2e6"] }, height: 16, text: "Insert coin" },
+  motion: { intro: "rise", buttons: "pulse", score: "pop" },
+};
+
+test("a theme's look is checked: named values, readable buttons, pictures only in a folder", () => {
+  assert.deepEqual(themeProblems(theme(look), "ember.json", { contributed: true }), []);
+  const bad = (over, opts = {}) => themeProblems(theme({ ...look, ...over }), "ember.json", { contributed: true, ...opts });
+  assert.ok(bad({ borders: { width: 9 } }).some((p) => p.includes("borders.width")));
+  assert.ok(bad({ buttons: { shape: "blob" } }).some((p) => p.includes("buttons.shape")));
+  assert.ok(bad({ buttons: { dark: { bg: "#ff3fa4", fg: "#ff40a0" } } }).some((p) => p.includes("contrast")));
+  assert.ok(bad({ buttons: { fill: "outline", dark: { bg: "#151515", fg: "#ffffff" } } }).some((p) => p.includes("outline")));
+  assert.ok(bad({ fonts: { display: "x;}body{background:url(https://example.com)" } }).some((p) => p.includes("fonts.display")));
+  assert.ok(bad({ header: { image: "header.svg" } }).some((p) => p.includes("folder")));
+  assert.deepEqual(bad({ header: { image: "header.svg" } }, { images: true }), []);
+  assert.ok(bad({ header: { image: "https://example.com/x.png" } }, { images: true }).some((p) => p.includes("header.image")));
+  assert.ok(bad({ header: { height: 80 } }).some((p) => p.includes("needs an image or a band")));
+  assert.ok(bad({ footer: { text: "<b>hi</b>" } }).some((p) => p.includes("plain")));
+  assert.ok(bad({ motion: { intro: "explode" } }).some((p) => p.includes("motion.intro")));
+  assert.ok(bad({ header: { band: { pattern: "lines", colors: ["red"] } } }).some((p) => p.includes("header.band.colors")));
+});
+
+test("theme pictures: SVG passes the artwork checks, PNG must be a PNG", () => {
+  assert.deepEqual(themeImageProblems("header.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>'), []);
+  assert.ok(themeImageProblems("header.svg", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').length);
+  assert.ok(themeImageProblems("header.png", new Uint8Array([1, 2, 3])).some((p) => p.includes("not a PNG")));
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(40).fill(0)]);
+  assert.deepEqual(themeImageProblems("header.png", png), []);
+  assert.ok(themeImageProblems("header.png", null).some((p) => p.includes("missing")));
+});
+
+test("a folder theme is built with its picture embedded, and its CSS holds only what the framework writes", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
+  const t = theme({ ...look, header: { ...look.header, image: "header.svg" } });
+  const r = checkCommunityTheme(t, "ember", { "theme.json": "x", "header.svg": "x" }, () => svg, ["nightfall"], true);
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.theme.header.src.startsWith("data:image/svg+xml;base64,"));
+  assert.ok(checkCommunityTheme(t, "ember", { "theme.json": "x", "header.svg": "x", "evil.js": "x" }, () => svg, [], true).problems.some((p) => p.includes("evil.js")));
+  const css = styleCss(r.theme);
+  assert.ok(css.includes('[data-theme="ember"] .th-header') && css.includes("gp-shimmer") && css.includes("999px"));
+  assert.ok(!/url\(|@import|<|expression/i.test(css));
+  // Values that never passed the checks are dropped, not written.
+  const forged = themeCss([{ ...r.theme, id: "forged", font: "x;}body{x:url(y)", fonts: { display: "a}b" }, buttons: { shape: "x", dark: { bg: "red;x", fg: "#fff" } } }]);
+  assert.ok(!/url\(|a\}b|red;x/.test(forged));
+});
+
+test("the card draws a theme's header and footer for the games that use it", () => {
+  const b = bundle(resolve(import.meta.dirname, ".."));
+  const g = { ...b.games[0], theme: "synthwave" };
+  const html = cardHtml(b, { host: "web", games: [g], single: true });
+  assert.ok(html.includes('"synthwave":{"header":{"src":null}'));
+  assert.ok(html.includes('[data-theme="synthwave"] .th-header'));
+  assert.ok(html.includes("prefers-reduced-motion"));
 });

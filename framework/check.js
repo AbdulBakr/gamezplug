@@ -219,14 +219,15 @@ function authorProblems(author, say) {
  * put nothing else into the page's CSS; text must be readable on its background in dark and in light.
  * @param {any} t
  * @param {string} [file]
- * @param {{ contributed?: boolean, builtIn?: string[] }} [opts]
+ * @param {{ contributed?: boolean, builtIn?: string[], images?: boolean }} [opts]
  * @returns {string[]}
  */
-export function themeProblems(t, file, { contributed = false, builtIn = [] } = {}) {
+export function themeProblems(t, file, opts = {}) {
+  const { contributed = false, builtIn = [] } = opts;
   const out = [];
   const say = (m) => out.push(m);
   if (!t || typeof t !== "object" || Array.isArray(t)) return ["not a JSON object."];
-  const keys = ["$schema", "id", "name", "description", "font", "dark", "light", ...(contributed ? ["author", "version"] : [])];
+  const keys = ["$schema", "id", "name", "description", "font", ...STYLE_KEYS, "dark", "light", ...(contributed ? ["author", "version"] : [])];
   for (const k of Object.keys(t)) if (!keys.includes(k)) say(`"${k}" is not a field (framework/theme.schema.json lists them).`);
   if (!ITEM_ID.test(t.id ?? "")) say("id must be 2 to 32 lowercase letters, digits and hyphens, starting with a letter.");
   else if (file && `${t.id}.json` !== file) say("id must be the file's name.");
@@ -250,6 +251,7 @@ export function themeProblems(t, file, { contributed = false, builtIn = [] } = {
     if (contrast(c.muted, c.bg) < 3) say(`${m}: muted on bg must have a contrast of at least 3 (it is ${contrast(c.muted, c.bg).toFixed(2)}).`);
     if (contrast(c.ink, c.a1) < 3) say(`${m}: ink on a1 (button text) must have a contrast of at least 3 (it is ${contrast(c.ink, c.a1).toFixed(2)}).`);
   }
+  styleProblems(t, say, { images: Boolean(opts.images) });
   if (contributed) {
     authorProblems(t.author, say);
     if (!/^\d+\.\d+\.\d+$/.test(t.version ?? "")) say("version must look like 1.0.0.");
@@ -257,6 +259,186 @@ export function themeProblems(t, file, { contributed = false, builtIn = [] } = {
   const all = JSON.stringify(t);
   if (SECRET.test(all)) say("looks like it holds a secret.");
   if (/<[a-z!/]/i.test(all)) say("text must be plain: no HTML.");
+  return out;
+}
+
+// A theme's look beyond its colours. Every value is from a closed list, a #rrggbb colour, a font name or a number in a
+// range: the framework turns them into CSS itself (card.js themeCss), so a theme carries no CSS, no code and no link.
+// Pictures (a header or footer image) are files next to the theme, checked like cover art and embedded in the card.
+export const THEME_STYLE = {
+  borderStyles: ["solid", "dashed", "double", "glow"],
+  corners: ["square", "soft", "round"],
+  buttonShapes: ["square", "rounded", "pill", "slant"],
+  buttonFills: ["solid", "outline", "gradient", "glow"],
+  textCase: ["normal", "upper"],
+  bandPatterns: ["stripes", "lines", "serrated", "dots", "slant"],
+  bandMotions: ["none", "shimmer"],
+  imageMotions: ["none", "float"],
+  intros: ["none", "fade", "rise", "pop"],
+  buttonMotions: ["none", "pulse", "bounce", "glow"],
+  scoreMotions: ["none", "pop"],
+  images: { header: ["header.svg", "header.png"], footer: ["footer.svg", "footer.png"] },
+};
+const STYLE_KEYS = ["fonts", "borders", "buttons", "header", "footer", "motion"];
+const FONT = /^[A-Za-z0-9 ,"'-]{2,120}$/;
+const one = (list, v) => list.includes(v);
+
+function styleProblems(t, say, { images }) {
+  const S = THEME_STYLE;
+  const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const only = (o, what, keys) => { for (const k of Object.keys(o)) if (!keys.includes(k)) say(`${what}.${k} is not a field.`); };
+  if (t.fonts !== undefined) {
+    if (!obj(t.fonts)) say("fonts must be an object: { display }.");
+    else {
+      only(t.fonts, "fonts", ["display"]);
+      if (t.fonts.display !== undefined && !FONT.test(t.fonts.display)) say("fonts.display may hold only font names, commas and quotes (fonts on the player's device: a card loads no font files).");
+    }
+  }
+  if (t.borders !== undefined) {
+    if (!obj(t.borders)) say("borders must be an object: { width, style, corners }.");
+    else {
+      only(t.borders, "borders", ["width", "style", "corners"]);
+      if (t.borders.width !== undefined && !(Number.isInteger(t.borders.width) && t.borders.width >= 0 && t.borders.width <= 4)) say("borders.width must be a whole number of pixels from 0 to 4.");
+      if (t.borders.style !== undefined && !one(S.borderStyles, t.borders.style)) say(`borders.style must be one of ${S.borderStyles.join(", ")}.`);
+      if (t.borders.corners !== undefined && !one(S.corners, t.borders.corners)) say(`borders.corners must be one of ${S.corners.join(", ")}.`);
+    }
+  }
+  if (t.buttons !== undefined) {
+    const b = t.buttons;
+    if (!obj(b)) say("buttons must be an object: { shape, fill, case, dark, light }.");
+    else {
+      only(b, "buttons", ["shape", "fill", "case", "dark", "light"]);
+      if (b.shape !== undefined && !one(S.buttonShapes, b.shape)) say(`buttons.shape must be one of ${S.buttonShapes.join(", ")}.`);
+      if (b.fill !== undefined && !one(S.buttonFills, b.fill)) say(`buttons.fill must be one of ${S.buttonFills.join(", ")}.`);
+      if (b.case !== undefined && !one(S.textCase, b.case)) say(`buttons.case must be one of ${S.textCase.join(", ")}.`);
+      for (const m of ["dark", "light"]) {
+        const c = b[m];
+        if (c === undefined) continue;
+        if (!obj(c)) { say(`buttons.${m} must be { bg, fg, border }.`); continue; }
+        only(c, `buttons.${m}`, ["bg", "fg", "border"]);
+        const bad = ["bg", "fg"].filter((k) => !HEX.test(c[k] ?? ""));
+        for (const k of bad) say(`buttons.${m}.${k} must be a colour like #1a2b3c.`);
+        if (c.border !== undefined && !HEX.test(c.border)) say(`buttons.${m}.border must be a colour like #1a2b3c.`);
+        if (bad.length) continue;
+        if (contrast(c.fg, c.bg) < 4.5) say(`buttons.${m}: fg on bg must have a contrast of at least 4.5 (it is ${contrast(c.fg, c.bg).toFixed(2)}).`);
+        // An outline button shows bg as its text and border on the page.
+        if (b.fill === "outline" && t[m] && HEX.test(t[m].bg ?? "") && contrast(c.bg, t[m].bg) < 4.5) say(`buttons.${m}: with an outline fill, bg is the text colour on the page: it needs a contrast of at least 4.5 on ${m}.bg (it is ${contrast(c.bg, t[m].bg).toFixed(2)}).`);
+      }
+    }
+  }
+  for (const part of ["header", "footer"]) {
+    const h = t[part];
+    if (h === undefined) continue;
+    if (!obj(h)) { say(`${part} must be an object: { image, band, height, motion${part === "footer" ? ", text" : ""} }.`); continue; }
+    only(h, part, ["image", "band", "height", "motion", ...(part === "footer" ? ["text"] : [])]);
+    const [lo, hi] = part === "header" ? [32, 160] : [8, 64];
+    if (h.height !== undefined && !(Number.isInteger(h.height) && h.height >= lo && h.height <= hi)) say(`${part}.height must be a whole number of pixels from ${lo} to ${hi}.`);
+    if (h.image !== undefined) {
+      if (!one(S.images[part], h.image)) say(`${part}.image must be ${S.images[part].join(" or ")}, a file next to theme.json.`);
+      else if (!images) say(`${part}.image needs the theme as a folder: community/themes/<id>/theme.json with ${h.image} next to it.`);
+    }
+    if (h.band !== undefined) {
+      const b = h.band;
+      if (!obj(b)) say(`${part}.band must be { pattern, colors }.`);
+      else {
+        only(b, `${part}.band`, ["pattern", "colors"]);
+        if (!one(S.bandPatterns, b.pattern)) say(`${part}.band.pattern must be one of ${S.bandPatterns.join(", ")}.`);
+        if (!Array.isArray(b.colors) || b.colors.length < 1 || b.colors.length > 5 || b.colors.some((c) => !HEX.test(c))) say(`${part}.band.colors must be 1 to 5 colours like #1a2b3c.`);
+      }
+    }
+    if (h.image === undefined && h.band === undefined && !(part === "footer" && h.text)) say(`${part} needs an image or a band${part === "footer" ? " or text" : ""}.`);
+    const motions = h.image !== undefined ? [...new Set([...S.bandMotions, ...S.imageMotions])] : S.bandMotions;
+    if (h.motion !== undefined && !one(motions, h.motion)) say(`${part}.motion must be one of ${motions.join(", ")}.`);
+    if (part === "footer" && h.text !== undefined && !text(h.text, 1, 60)) say("footer.text: plain text, up to 60 characters.");
+  }
+  if (t.motion !== undefined) {
+    const m = t.motion;
+    if (!obj(m)) say("motion must be an object: { intro, buttons, score }.");
+    else {
+      only(m, "motion", ["intro", "buttons", "score"]);
+      if (m.intro !== undefined && !one(S.intros, m.intro)) say(`motion.intro must be one of ${S.intros.join(", ")}.`);
+      if (m.buttons !== undefined && !one(S.buttonMotions, m.buttons)) say(`motion.buttons must be one of ${S.buttonMotions.join(", ")}.`);
+      if (m.score !== undefined && !one(S.scoreMotions, m.score)) say(`motion.score must be one of ${S.scoreMotions.join(", ")}.`);
+    }
+  }
+}
+
+export const THEME_IMAGE_LIMITS = { svg: 60_000, png: 150_000 };
+
+/**
+ * The problems with a theme's header or footer picture: an SVG passes the same checks as cover art; a PNG must be a
+ * real PNG. `data` is the SVG's text or the PNG's bytes (a Uint8Array).
+ * @param {string} name
+ * @param {string | Uint8Array | null} data
+ * @returns {string[]}
+ */
+export function themeImageProblems(name, data) {
+  if (data === null || data === undefined) return [`${name} is missing.`];
+  if (name.endsWith(".svg")) {
+    if (typeof data !== "string") return [`${name} is not text.`];
+    if (data.length > THEME_IMAGE_LIMITS.svg) return [`${name} is ${data.length} characters; at most ${THEME_IMAGE_LIMITS.svg}.`];
+    return svgProblems(data).map((p) => p.replace(/^cover\.svg/, name));
+  }
+  if (name.endsWith(".png")) {
+    if (typeof data === "string") return [`${name} is not a PNG.`];
+    if (data.length > THEME_IMAGE_LIMITS.png) return [`${name} is ${data.length} bytes; at most ${THEME_IMAGE_LIMITS.png}.`];
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (data.length < 33 || sig.some((b, i) => data[i] !== b)) return [`${name} is not a PNG.`];
+    return [];
+  }
+  return [`${name}: a picture is .svg or .png.`];
+}
+
+/** The files a theme folder may hold. */
+export const THEME_FILES = ["theme.json", "README.md", ...THEME_STYLE.images.header, ...THEME_STYLE.images.footer];
+
+/**
+ * Checks one community theme and builds it as the bundle holds it, pictures as data: addresses. `files` lists the
+ * folder's files (empty for a single-file theme); `load(name)` gives a picture's text (SVG) or bytes (PNG). The website
+ * runs this same function on what it reads from GitHub. Node only (Buffer).
+ * @param {any} t
+ * @param {string} id
+ * @param {Record<string, unknown>} files
+ * @param {(name: string) => string | Uint8Array | null} load
+ * @param {string[]} builtInIds
+ * @param {boolean} folder
+ * @returns {{ problems: string[], theme: any }}
+ */
+export function checkCommunityTheme(t, id, files, load, builtInIds, folder) {
+  const problems = themeProblems(t, `${id}.json`, { contributed: true, builtIn: builtInIds, images: folder });
+  for (const f of Object.keys(files)) if (!THEME_FILES.includes(f)) problems.push(`${f} is not part of a theme folder (${THEME_FILES.join(", ")}).`);
+  const pics = {};
+  for (const part of ["header", "footer"]) {
+    const name = t?.[part]?.image;
+    if (!name || !THEME_STYLE.images[part].includes(name)) continue;
+    const data = name in files ? load(name) : null;
+    const bad = themeImageProblems(name, data);
+    if (bad.length) problems.push(...bad);
+    else pics[part] = name.endsWith(".svg") ? `data:image/svg+xml;base64,${Buffer.from(data, "utf8").toString("base64")}` : `data:image/png;base64,${Buffer.from(data).toString("base64")}`;
+  }
+  if (problems.length) return { problems, theme: null };
+  return { problems, theme: { ...themeLook(t, pics), author: credit(t.author), version: t.version, builtIn: false } };
+}
+
+const credit = (a) => ({ name: a.name, ...(a.github ? { github: a.github } : {}), ...(a.url ? { url: a.url } : {}) });
+
+/**
+ * A checked theme as the bundle holds it: only the fields the card reads, pictures as data: addresses.
+ * @param {any} t
+ * @param {Record<string, string>} pics
+ * @returns {any}
+ */
+export function themeLook(t, pics) {
+  const out = { id: t.id, name: t.name, description: t.description ?? "", font: t.font, dark: t.dark, light: t.light };
+  if (t.fonts) out.fonts = { ...(t.fonts.display ? { display: t.fonts.display } : {}) };
+  if (t.borders) out.borders = { ...t.borders };
+  if (t.buttons) out.buttons = { ...t.buttons };
+  for (const part of ["header", "footer"]) {
+    const h = t[part];
+    if (!h) continue;
+    out[part] = { ...(h.band ? { band: { pattern: h.band.pattern, colors: [...h.band.colors] } } : {}), ...(h.height ? { height: h.height } : {}), ...(h.motion ? { motion: h.motion } : {}), ...(h.text ? { text: h.text } : {}), ...(pics[part] ? { src: pics[part] } : {}) };
+  }
+  if (t.motion) out.motion = { ...t.motion };
   return out;
 }
 

@@ -51,6 +51,8 @@ jobs:
           if [ -z "$HOOK" ]; then echo "::notice::GAMES_DEPLOY_HOOK is not set: a framework change goes live with the platform's next deployment."; exit 0; fi
           curl -fsS -X POST "$HOOK" > /dev/null && echo "started=true" >> "$GITHUB_OUTPUT"
       - name: Tell the contributor when it is live
+        # Only for a merge: a manual run is not a release of the last pull request.
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -65,10 +67,14 @@ jobs:
           for g in $(echo "$changed" | grep -E '^games/[^/]+/' | cut -d/ -f2 | sort -u); do
             [ -f "games/$g/game.json" ] && items="$items"$'\n'"games $g $(jq -r .version "games/$g/game.json")"
           done
-          for t in $(echo "$changed" | grep -E '^community/themes/[^/]+\.json$'); do
+          for t in $(echo "$changed" | grep -E '^community/themes/[a-z][^/]*\.json$'); do
             items="$items"$'\n'"themes $(basename "$t" .json) $(jq -r .version "$t")"
           done
-          for l in $(echo "$changed" | grep -E '^community/layouts/[^/]+/' | cut -d/ -f3 | sort -u); do
+          for t in $(echo "$changed" | grep -E '^community/themes/[a-z][^/]*/' | cut -d/ -f3 | sort -u); do
+            [ -f "community/themes/$t/theme.json" ] && items="$items"$'\n'"themes $t $(jq -r .version "community/themes/$t/theme.json")"
+          done
+          # Folders starting with _ (the template) are not layouts: the site never lists them.
+          for l in $(echo "$changed" | grep -E '^community/layouts/[a-z][^/]*/' | cut -d/ -f3 | sort -u); do
             [ -f "community/layouts/$l/layout.json" ] && items="$items"$'\n'"layouts $l $(jq -r .version "community/layouts/$l/layout.json")"
           done
           items=$(echo "$items" | sed '/^$/d')

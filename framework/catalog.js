@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CATEGORIES, SECRET, gameProblems, layoutProblems, themeProblems } from "./check.js";
+import { CATEGORIES, SECRET, checkCommunityTheme, gameProblems, layoutProblems, themeLook, themeProblems } from "./check.js";
 import { svgDataUri } from "./svg.js";
 
 const GAME_FILES = new Set(["game.json", "game.js", "cover.svg", "README.md"]);
@@ -52,39 +52,40 @@ export function readBuiltInThemes(root) {
       const t = parse(readFileSync(join(dir, n), "utf8"), `framework/themes/${n}`);
       const bad = themeProblems(t, n);
       if (bad.length) throw new Error(`framework/themes/${n}: ${bad.join(" ")}`);
-      return { id: t.id, name: t.name, description: t.description ?? "", font: t.font, dark: t.dark, light: t.light, builtIn: true };
+      return { ...themeLook(t, {}), builtIn: true };
     });
 }
 
 /**
- * The contributed themes, community/themes/<id>.json, given the built-in ones. One that fails its checks is left out
- * and named in `problems`, so it never stops the others.
+ * The contributed themes in community/themes/: a file, <id>.json, or a folder, <id>/theme.json with its header and
+ * footer pictures next to it (folders starting with _ are templates). One that fails its checks is left out and named
+ * in `problems`, so it never stops the others.
  */
 export function readCommunityThemes(root, builtIn) {
   const dir = join(root, "community", "themes");
   const themes = [];
   const problems = [];
   if (!existsSync(dir)) return { themes, problems };
-  for (const n of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
-    const what = `community/themes/${n}`;
+  const builtInIds = builtIn.map((b) => b.id);
+  for (const n of readdirSync(dir).sort()) {
+    if (n.startsWith("_") || n === "README.md") continue;
+    const folder = statSync(join(dir, n)).isDirectory();
+    if (!folder && !n.endsWith(".json")) continue;
+    const id = folder ? n : n.slice(0, -5);
+    const what = folder ? `community/themes/${id}` : `community/themes/${n}`;
     try {
-      const t = parse(readFileSync(join(dir, n), "utf8"), what);
-      const bad = themeProblems(t, n, { contributed: true, builtIn: builtIn.map((b) => b.id) });
-      if (bad.length) problems.push(...bad.map((b) => `${what}: ${b}`));
-      else themes.push(communityTheme(t));
+      const text = read(folder ? join(dir, id, "theme.json") : join(dir, n));
+      if (text === null) throw new Error(`${what}: theme.json is missing.`);
+      const files = folder ? Object.fromEntries(readdirSync(join(dir, id)).map((f) => [f, join(dir, id, f)])) : {};
+      const r = checkCommunityTheme(parse(text, what), id, files, (f) => (f.endsWith(".png") ? readFileSync(files[f]) : readFileSync(files[f], "utf8")), builtInIds, folder);
+      if (r.problems.length) problems.push(...r.problems.map((b) => `${what}: ${b}`));
+      else themes.push(r.theme);
     } catch (e) {
       problems.push(String(e.message));
     }
   }
   return { themes, problems };
 }
-
-/** A contributed theme as the bundle holds it (only the fields the checks allow). */
-export const communityTheme = (t) => ({
-  id: t.id, name: t.name, description: t.description, font: t.font, dark: t.dark, light: t.light,
-  author: { name: t.author.name, ...(t.author.github ? { github: t.author.github } : {}), ...(t.author.url ? { url: t.author.url } : {}) },
-  version: t.version, builtIn: false,
-});
 
 /** Every theme: built-in first, then the contributed ones. Throws only when a built-in theme is broken. */
 export function readThemes(root) {

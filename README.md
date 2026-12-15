@@ -43,7 +43,7 @@ is the full contract.
 ```
 games/<id>/          one folder per game: game.json (metadata), game.js (the game), cover.svg (artwork), README.md
 templates/           starter games: arcade (catch things, every HUD component) and grid (a tile puzzle)
-community/themes/    community colour themes, one <id>.json each (THEMES.md)
+community/themes/    community themes: <id>.json, or <id>/ with theme.json and its header and footer pictures (THEMES.md)
 community/layouts/   community layouts, one folder each: layout.json and layout.css (LAYOUTS.md)
 framework/           the runtime, the kit, the standard themes and layouts, the card, the MCP server, the checks
   runtime.js           runs a game in a page: loop, input, painting and the HUD components
