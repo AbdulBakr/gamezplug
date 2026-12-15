@@ -43,13 +43,14 @@ is the full contract.
 ```
 games/<id>/          one folder per game: game.json (metadata), game.js (the game), cover.svg (artwork), README.md
 templates/           starter games: arcade (catch things, every HUD component) and grid (a tile puzzle)
-community/themes/    community colour themes, one <id>.json each (THEMES.md)
-community/layouts/   community layouts, one folder each: layout.json and layout.css (LAYOUTS.md)
+community/themes/    community themes: <id>.json, or <id>/ with theme.json and its header and footer pictures (THEMES.md)
+community/layouts/   community layouts, one folder each: layout.json, layout.js and layout.css (LAYOUTS.md)
 framework/           the runtime, the kit, the standard themes and layouts, the card, the MCP server, the checks
   runtime.js           runs a game in a page: loop, input, painting and the HUD components
   kit.js               pure helpers every game gets as ctx.kit (collisions, grids, timers, shapes)
   themes/              the standard colour themes (nightfall, arcade, grove, synthwave, overclock), dark and light
-  runtime.css          the player's look and the standard layouts (stacked, side, compact, arena, handheld)
+  runtime.css          the player's look
+  layouts/             the standard layouts (stacked, side, compact, arena, handheld), each a package
   card.js              builds the card that shows the directory and plays games in ChatGPT, Claude and the browser
   mcp.js               the MCP server: the directory plug-in and one plug-in per game
   check.js             the checks every game, theme and layout passes before it is published

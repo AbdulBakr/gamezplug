@@ -25,17 +25,6 @@
       "type": "string",
       "maxLength": 200
     },
-    "font": {
-      "type": "string",
-      "maxLength": 120,
-      "pattern": "^[A-Za-z0-9 ,\"'-]+$"
-    },
-    "dark": {
-      "$ref": "#/$defs/tokens"
-    },
-    "light": {
-      "$ref": "#/$defs/tokens"
-    },
     "author": {
       "type": "object",
       "required": [
@@ -62,6 +51,178 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
       "description": "Raise it with every change (community themes)."
+    },
+    "font": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "^[A-Za-z0-9 ,\"'-]+$"
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fonts on the player's device (a card loads no font files).",
+      "properties": {
+        "display": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ,\"'-]{2,120}$",
+          "description": "For titles, scores and buttons."
+        }
+      }
+    },
+    "borders": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "dashed",
+            "double",
+            "glow"
+          ]
+        },
+        "corners": {
+          "enum": [
+            "square",
+            "soft",
+            "round"
+          ]
+        }
+      }
+    },
+    "buttons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "enum": [
+            "square",
+            "rounded",
+            "pill",
+            "slant"
+          ]
+        },
+        "fill": {
+          "enum": [
+            "solid",
+            "outline",
+            "gradient",
+            "glow"
+          ]
+        },
+        "case": {
+          "enum": [
+            "normal",
+            "upper"
+          ]
+        },
+        "dark": {
+          "$ref": "#/$defs/buttonColours"
+        },
+        "light": {
+          "$ref": "#/$defs/buttonColours"
+        }
+      }
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Above the player and the game's page: a picture (header.svg or header.png next to theme.json), a band, or both.",
+      "properties": {
+        "image": {
+          "enum": [
+            "header.svg",
+            "header.png"
+          ]
+        },
+        "band": {
+          "$ref": "#/$defs/band"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 32,
+          "maximum": 160
+        },
+        "motion": {
+          "enum": [
+            "none",
+            "shimmer",
+            "float"
+          ]
+        }
+      }
+    },
+    "footer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Below the player and the game's page: a picture, a band, a short line of text, or a mix.",
+      "properties": {
+        "image": {
+          "enum": [
+            "footer.svg",
+            "footer.png"
+          ]
+        },
+        "band": {
+          "$ref": "#/$defs/band"
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 64
+        },
+        "motion": {
+          "enum": [
+            "none",
+            "shimmer",
+            "float"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 60
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Little animations. All stop for players who turn motion off on their device.",
+      "properties": {
+        "intro": {
+          "enum": [
+            "none",
+            "fade",
+            "rise",
+            "pop"
+          ]
+        },
+        "buttons": {
+          "enum": [
+            "none",
+            "pulse",
+            "bounce",
+            "glow"
+          ]
+        },
+        "score": {
+          "enum": [
+            "none",
+            "pop"
+          ]
+        }
+      }
+    },
+    "dark": {
+      "$ref": "#/$defs/tokens"
+    },
+    "light": {
+      "$ref": "#/$defs/tokens"
     }
   },
   "$defs": {
@@ -109,6 +270,52 @@
           "$ref": "#/$defs/colour"
         },
         "ink": {
+          "$ref": "#/$defs/colour"
+        }
+      }
+    },
+    "band": {
+      "type": "object",
+      "required": [
+        "pattern",
+        "colors"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "enum": [
+            "stripes",
+            "lines",
+            "serrated",
+            "dots",
+            "slant"
+          ]
+        },
+        "colors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/colour"
+          }
+        }
+      }
+    },
+    "buttonColours": {
+      "type": "object",
+      "required": [
+        "bg",
+        "fg"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/colour"
+        },
+        "fg": {
+          "$ref": "#/$defs/colour"
+        },
+        "border": {
           "$ref": "#/$defs/colour"
         }
       }

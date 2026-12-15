@@ -210,6 +210,96 @@
       "</div></article>"
     );
   }
+  // ---- Layouts ----
+  var play = { root: null, game: null, ui: {} };
+  var ICONS = {
+    back: '<path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    info: '<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9v5M10 6.2v.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    trophy: '<path d="M6 3h8v4a4 4 0 0 1-8 0zM6 5H3a3 3 0 0 0 3 3M14 5h3a3 3 0 0 1-3 3M10 11v3M7 17h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    keys: '<rect x="2" y="5" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 8h1M8 8h1M11 8h1M14 8h1M6 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    close: '<path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  };
+  function layoutCtx(g) {
+    var ins = g.instructions || {};
+    var th = (D.themes && D.themes[g.theme]) || {};
+    return {
+      game: { id: g.id, name: g.name, summary: g.summary, category: g.category, categoryName: catName(g.category), author: g.author.name, version: g.version, minutes: g.minutes || null, goal: ins.goal || "", controls: (ins.controls || []).slice(), tips: (ins.tips || []).slice(), cover: g.cover || "" },
+      best: state.best[g.id] || null,
+      mode: theme(),
+      host: D.host,
+      single: Boolean(D.single),
+      theme: { header: Boolean(th.header), footer: Boolean(th.footer) },
+      ui: Object.assign({}, play.ui),
+      h: esc,
+      icon: function (n) { return ICONS[n] ? '<svg viewBox="0 0 20 20" aria-hidden="true">' + ICONS[n] + "</svg>" : ""; },
+    };
+  }
+  // The card removes from a layout's HTML what a layout may not use (the checks refuse it before that).
+  function clean(html) {
+    var t = document.createElement("template");
+    t.innerHTML = String(html || "");
+    [].forEach.call(t.content.querySelectorAll("script,style,link,meta,iframe,object,embed,form,base,frame,frameset"), function (n) { n.remove(); });
+    [].forEach.call(t.content.querySelectorAll("*"), function (n) {
+      [].slice.call(n.attributes).forEach(function (a) {
+        var v = a.value.replace(/[\s\u0000-\u001f]/g, "").toLowerCase();
+        if (/^on/i.test(a.name) || a.name === "style" || a.name === "srcdoc" || /^(javascript|vbscript|data:text)/.test(v) || ((a.name === "src" || a.name === "href" || a.name === "xlink:href") && !/^data:image\//.test(v))) n.removeAttribute(a.name);
+      });
+    });
+    return t.content;
+  }
+  // Draws the layout and puts the live game's parts in its slots. Called again when a data-lay changes the layout's
+  // state: the game keeps running, its parts move into the new slots.
+  function layOut() {
+    var g = play.game;
+    if (!g || !play.root) return;
+    var parts = {
+      stage: app.querySelector(".g-stage"),
+      hud: app.querySelector(".g-hud"),
+      buttons: [app.querySelector("[data-g=exit]"), app.querySelector("[data-g=pause]"), app.querySelector("[data-g=restart]")].filter(Boolean),
+      pad: app.querySelector(".g-pad"),
+      status: app.querySelector(".g-status"),
+      progress: app.querySelector(".g-progress-slot"),
+    };
+    var holder = app.querySelector(".lay-parts");
+    // Park the parts while the layout is drawn again.
+    Object.keys(parts).forEach(function (k) {
+      [].concat(parts[k] || []).forEach(function (n) { holder.appendChild(n); });
+    });
+    var fn = (typeof LAYOUTS !== "undefined" && LAYOUTS[g.layout]) || (typeof LAYOUTS !== "undefined" && LAYOUTS.stacked) || null;
+    var html = "";
+    try {
+      html = fn ? fn(layoutCtx(g)) : "";
+    } catch (e) {
+      if (typeof console !== "undefined") console.error("[layout] " + g.layout, e);
+    }
+    if (!html || html.indexOf('data-slot="stage"') < 0) html = '<div data-slot="header"></div><div data-slot="hud"></div><div data-slot="buttons"></div><div data-slot="stage"></div><div data-slot="pad"></div><div data-slot="footer"></div>';
+    play.root.className = "lay-" + g.layout;
+    play.root.innerHTML = "";
+    play.root.appendChild(clean(html));
+    var slot = function (name) { return play.root.querySelector('[data-slot="' + name + '"]'); };
+    Object.keys(parts).forEach(function (k) {
+      var s = slot(k);
+      [].concat(parts[k] || []).forEach(function (n) { if (s) s.appendChild(n); });
+    });
+    // The theme's header and footer: in the layout's slots, or above and below it.
+    ["header", "footer"].forEach(function (which) {
+      var html2 = part(g, which);
+      if (!html2) return;
+      var s = slot(which);
+      if (s) s.innerHTML = html2;
+      else play.root.insertAdjacentHTML(which === "header" ? "afterbegin" : "beforeend", html2);
+    });
+    setTimeout(tellHeight, 0);
+  }
+
+  // A theme's header or footer: a band, a picture (a data: address the theme's checks passed) and a footer line.
+  function part(g, which) {
+    var p = D.themes && D.themes[g.theme] && D.themes[g.theme][which];
+    if (!p) return "";
+    var img = p.src && /^data:image\/(svg\+xml|png);base64,/.test(p.src) ? '<img src="' + esc(p.src) + '" alt="">' : "";
+    var text = which === "footer" && p.text ? "<span>" + esc(p.text) + "</span>" : "";
+    return '<div class="th-' + which + '" aria-hidden="' + (text ? "false" : "true") + '">' + img + text + "</div>";
+  }
   function backIcon() {
     return '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
@@ -222,8 +312,13 @@
     document.documentElement.setAttribute("data-mode", theme());
     var g = state.game && byId[state.game];
     if (state.view === "play" && g) {
-      app.innerHTML = '<div class="playwrap" data-layout="' + esc(g.layout) + '" data-theme="' + esc(g.theme) + '"><div class="playtitle"><b>' + esc(g.name) + '</b><span class="after" data-after></span></div><div data-player></div></div>';
+      // The play screen is the game's layout: render(ctx) returns HTML with slots, and the live game's parts go in them.
+      app.innerHTML = '<div class="playwrap lay" data-theme="' + esc(g.theme) + '" data-layout="' + esc(g.layout) + '"><div data-lay-root></div><div class="lay-parts" hidden><div data-player></div></div></div>';
+      play.root = app.querySelector("[data-lay-root]");
+      play.game = g;
+      play.ui = {};
       player = RT.player(app.querySelector("[data-player]"), {
+        root: app.querySelector(".playwrap"),
         factory: GAMES[g.id],
         name: g.name,
         mode: theme(),
@@ -232,13 +327,14 @@
         // On the website the page around the frame is the game's page: no way back inside the frame.
         onExit: D.single && D.host === "web" ? null : function () { state.view = "detail"; render(); },
         onEnd: function (r) {
-          var a = app.querySelector("[data-after]");
+          var a = app.querySelector("[data-slot=after]");
           if (!a) return;
           a.innerHTML = '<button class="link" data-say="' + esc("I scored " + r.score + " in " + g.name + ". " + (r.score >= r.best ? "That is my best yet." : "My best is " + r.best + ".")) + '">Share score in chat</button>';
         },
       });
+      layOut();
     } else if (state.view === "detail" && g) {
-      app.innerHTML = '<div data-theme="' + esc(g.theme) + '">' + detail(g) + "</div>";
+      app.innerHTML = '<div data-theme="' + esc(g.theme) + '">' + part(g, "header") + detail(g) + part(g, "footer") + "</div>";
     } else {
       state.view = "directory";
       app.innerHTML = directory();
@@ -248,8 +344,21 @@
 
   // ---- Taps ----
   app.addEventListener("click", function (e) {
-    var t = e.target && e.target.closest ? e.target.closest("[data-play],[data-open],[data-back],[data-tab],[data-cat],[data-href],[data-say]") : null;
+    var t = e.target && e.target.closest ? e.target.closest("[data-play],[data-open],[data-back],[data-tab],[data-cat],[data-href],[data-say],[data-lay]") : null;
     if (!t) return;
+    // A layout's own state: data-lay="key:value;key2:value2" (an empty value clears it), then the layout is drawn again.
+    if (t.hasAttribute("data-lay")) {
+      String(t.getAttribute("data-lay")).split(";").forEach(function (pair) {
+        var i = pair.indexOf(":");
+        var k = (i < 0 ? pair : pair.slice(0, i)).trim();
+        var v = i < 0 ? "" : pair.slice(i + 1).trim();
+        if (!/^[a-z][a-z0-9-]{0,23}$/i.test(k)) return;
+        if (v) play.ui[k] = v.slice(0, 64);
+        else delete play.ui[k];
+      });
+      layOut();
+      return;
+    }
     if (t.hasAttribute("data-play")) {
       e.stopPropagation();
       state.game = t.getAttribute("data-play");

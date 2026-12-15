@@ -87,10 +87,11 @@ version, license, instructions (goal, controls, tips), theme, layout, minutes, a
 - **Themes**: the standard ones in [themes/](themes/) are `nightfall` (default), `arcade`, `grove`, `synthwave` and
   `overclock`; community themes are in `community/themes/` ([THEMES.md](../THEMES.md)). Each sets the nine colours
   for dark and light and a font.
-- **Layouts**: the standard ones, in `runtime.css`, are `stacked` (HUD above the board, touch pad below; the default),
-  `side` (HUD and pad beside the board on wide screens), `compact` (labels hidden, for small boards), `arena` (a big
-  board with a scoreboard under it) and `handheld` (a bezel over a controller pad); community layouts are in
-  `community/layouts/` ([LAYOUTS.md](../LAYOUTS.md)). The card adds the CSS of the community layouts its games use.
+- **Layouts**: packages, the BizPlug way: `layout.json`, `layout.css` and `layout.js` (`function render(ctx)`, which
+  returns the play screen as HTML with slots for the board, the scores, the buttons and the keys). The standard ones,
+  in [layouts/](layouts/), are `stacked` (the default), `side`, `compact`, `arena` and `handheld`; community layouts
+  are in `community/layouts/` ([LAYOUTS.md](../LAYOUTS.md)). The card adds the CSS and the render function of the
+  layouts its games use.
 
 ## The other pieces
 

@@ -2,7 +2,8 @@
   "$schema": "../../../framework/layout.schema.json",
   "id": "my-layout",
   "name": "My Layout",
-  "description": "One sentence: how it arranges the board, the HUD and the pad, and the games it suits.",
+  "description": "One or two sentences: how it arranges the play screen (the frame, the board, the scores and the buttons).",
+  "suits": "The kind of games it suits",
   "author": { "name": "Your Name", "github": "your-github-username" },
   "version": "1.0.0"
 }

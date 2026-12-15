@@ -4,6 +4,12 @@
   "name": "Overclock",
   "description": "Toxic green and violet on carbon black, like an RGB gaming rig: for shooters, hacking and sci-fi games.",
   "font": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
+  "fonts": {"display": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace"},
+  "borders": {"width": 1, "style": "dashed", "corners": "square"},
+  "buttons": {"shape": "slant", "fill": "solid", "case": "upper", "dark": {"bg": "#39ff6a", "fg": "#07090a"}, "light": {"bg": "#137a32", "fg": "#ffffff"}},
+  "header": {"band": {"pattern": "serrated", "colors": ["#39ff6a", "#07090a"]}, "height": 32},
+  "footer": {"band": {"pattern": "dots", "colors": ["#39ff6a", "#b07cff", "#243034"]}, "height": 12},
+  "motion": {"intro": "fade", "buttons": "glow", "score": "pop"},
   "dark": {"bg": "#07090a", "card": "#0f1315", "card2": "#161c1f", "line": "#243034", "fg": "#e7fbe9", "muted": "#86a08c", "a1": "#39ff6a", "a2": "#b07cff", "ink": "#07090a"},
   "light": {"bg": "#f3f7f4", "card": "#ffffff", "card2": "#e5ede7", "line": "#cbdad0", "fg": "#0b1a10", "muted": "#4f6656", "a1": "#137a32", "a2": "#6a3fc4", "ink": "#ffffff"}
 }

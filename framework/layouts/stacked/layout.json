@@ -1,0 +1,7 @@
+{
+  "$schema": "../../layout.schema.json",
+  "id": "stacked",
+  "name": "Stacked",
+  "description": "The scores and buttons above the board, the touch keys below it. The default.",
+  "suits": "Any game"
+}

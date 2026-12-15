@@ -1,17 +1,69 @@
-/* Every selector starts with [data-layout="my-layout"]: change it to your folder's name everywhere.
-   The player is .g-player (a grid) holding, in order: .g-bar (back, .g-hud with the .g-stat scores, pause, restart),
-   .g-status, .g-progress-slot, .g-stage (the board) and .g-pad (the touch keys, .g-key-left ... .g-key-a).
-   Use the theme's colours: var(--bg), var(--card), var(--card2), var(--line), var(--fg), var(--muted), var(--a1),
-   var(--a2), var(--ink). @media and @supports are allowed; url(), images, fonts and position: fixed are not. */
-[data-layout="my-layout"] .g-stage {
-  order: 1;
+/* Every selector starts with .lay-my-layout: change it to .lay-<your-id> everywhere. Name animations
+   lay-<your-id>-<name>. Use the theme's colours: var(--bg), var(--card), var(--card2), var(--line), var(--fg),
+   var(--muted), var(--a1), var(--a2), var(--ink). Set --g-max-h for the board's largest height. */
+.lay-my-layout {
+  --g-max-h: 560px;
+  display: grid;
+  gap: 10px;
+}
+.lay-my-layout-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lay-my-layout-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  cursor: pointer;
+}
+.lay-my-layout-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.lay-my-layout-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--card2);
+  animation: lay-my-layout-in 0.2s ease-out;
+}
+.lay-my-layout-help p {
+  margin: 0;
+}
+.lay-my-layout-frame {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
   border: 2px solid var(--a2);
+  border-radius: 12px;
 }
-[data-layout="my-layout"] .g-bar {
-  order: 2;
+.lay-my-layout-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-@media (min-width: 720px) {
-  [data-layout="my-layout"] .g-stat b {
-    font-size: 20px;
+.lay-my-layout-bar [data-slot="hud"] {
+  flex: 1;
+}
+@keyframes lay-my-layout-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lay-my-layout-help {
+    animation: none;
   }
 }

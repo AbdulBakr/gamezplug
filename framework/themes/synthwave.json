@@ -4,6 +4,12 @@
   "name": "Synthwave",
   "description": "Hot magenta and electric cyan on midnight purple: neon-lit arcade nights for action and racing games.",
   "font": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "fonts": {"display": "\"Futura\", \"Trebuchet MS\", \"Avenir Next\", sans-serif"},
+  "borders": {"width": 1, "style": "glow", "corners": "round"},
+  "buttons": {"shape": "pill", "fill": "glow", "case": "upper", "dark": {"bg": "#ff3fa4", "fg": "#120b1f"}, "light": {"bg": "#c2177a", "fg": "#ffffff"}},
+  "header": {"band": {"pattern": "lines", "colors": ["#ff3fa4", "#b13cff", "#2de2e6"]}, "height": 32, "motion": "shimmer"},
+  "footer": {"band": {"pattern": "slant", "colors": ["#2de2e6", "#1b1030"]}, "height": 10, "motion": "shimmer"},
+  "motion": {"intro": "rise", "buttons": "pulse", "score": "pop"},
   "dark": {"bg": "#120b1f", "card": "#1b1030", "card2": "#25173f", "line": "#3a2660", "fg": "#f6ecff", "muted": "#a796c4", "a1": "#ff3fa4", "a2": "#2de2e6", "ink": "#120b1f"},
   "light": {"bg": "#fbf4ff", "card": "#ffffff", "card2": "#f1e4fb", "line": "#dcc8ee", "fg": "#1e1030", "muted": "#6b5a85", "a1": "#c2177a", "a2": "#0b7f86", "ink": "#ffffff"}
 }

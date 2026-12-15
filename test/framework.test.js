@@ -4,10 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
-import { LAYOUTS, codeProblems, layoutProblems, metaProblems, playProblems, themeProblems } from "../framework/check.js";
+import { LAYOUTS, checkCommunityTheme, layoutRenderProblems, codeProblems, layoutProblems, metaProblems, playProblems, themeImageProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { createServer } from "../framework/mcp.js";
-import { cardHtml, layoutCss } from "../framework/card.js";
+import { cardHtml, layoutCss, styleCss, themeCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -136,36 +136,120 @@ test("a community theme needs credit, a version, its own id and readable text", 
 });
 
 const LAYOUT_META = JSON.stringify({ id: "wide", name: "Wide", description: "The HUD under a wide board.", author: { name: "A Dev", github: "adev" }, version: "1.0.0" });
+const LAYOUT_JS = `function render(ctx) {
+  return '<div class="lay-wide-top"><b>' + ctx.h(ctx.game.name) + '</b><div data-slot="hud"></div><div data-slot="buttons"></div></div>' +
+    '<div class="lay-wide-frame"><div data-slot="stage"></div></div><div data-slot="pad"></div>' +
+    (ctx.ui.help ? '<p>' + ctx.h(ctx.game.goal) + '</p><button data-lay="help:">Close</button>' : '<button data-lay="help:on">How to play</button>');
+}`;
+const LAYOUT_CSS = '.lay-wide-frame { padding: 8px; border: 2px solid var(--a1) }\n.lay-wide .g-stat b { animation: lay-wide-pop .2s }\n@keyframes lay-wide-pop { from { transform: scale(1.2) } to { transform: none } }\n@media (min-width: 600px) { .lay-wide-top, .lay-wide > div { display: flex; } }';
 
-test("a layout's CSS stays inside its own players", () => {
-  const ok = '[data-layout="wide"] .g-stage { order: 1 }\n@media (min-width: 600px) { [data-layout="wide"] .g-bar, [data-layout="wide"] > .g-player { order: 2; } }';
-  assert.deepEqual(layoutProblems("wide", LAYOUT_META, ok), []);
-  const bad = (css) => layoutProblems("wide", LAYOUT_META, css);
-  assert.ok(bad(".g-stage { order: 1 }").some((p) => p.includes("must start with")));
-  assert.ok(bad('[data-layout="wide"] .a { background: url(https://example.com/x.png) }').some((p) => p.includes("url()")));
-  assert.ok(bad('@import "https://example.com/x.css";').length);
-  assert.ok(bad('[data-layout="wide"] .a { position: fixed }').some((p) => p.includes("fixed")));
-  assert.ok(bad('[data-layout="wide"] .a { color: red } </style><script>').some((p) => p.includes("<")));
-  assert.ok(bad('[data-layout="wide"] .a { color: red').some((p) => p.includes("not closed")));
-  assert.ok(bad('[data-layout="wide"] .a::after { content: "hi" }').length);
-  assert.ok(layoutProblems("stacked", LAYOUT_META.replace("wide", "stacked"), '[data-layout="stacked"] .a { order: 1 }').some((p) => p.includes("built-in")));
-  assert.ok(layoutProblems("wide", "{", '[data-layout="wide"] .a { order: 1 }').some((p) => p.includes("not valid JSON")));
+test("a layout package: scoped CSS, a render function that uses nothing of the page", () => {
+  assert.deepEqual(layoutProblems("wide", LAYOUT_META, LAYOUT_CSS, LAYOUT_JS), []);
+  const css = (c) => layoutProblems("wide", LAYOUT_META, c, LAYOUT_JS);
+  assert.ok(css(".g-stage { order: 1 }").some((p) => p.includes("must start with .lay-wide")));
+  assert.ok(css(".lay-wider .x { order: 1 }").some((p) => p.includes("must start with .lay-wide")));
+  assert.ok(css(".lay-wide .a { background: url(https://example.com/x.png) }").some((p) => p.includes("url()")));
+  assert.ok(css("@keyframes spin { to { transform: rotate(1turn) } }").some((p) => p.includes("@keyframes lay-wide-")));
+  assert.ok(css(".lay-wide .a { position: fixed }").some((p) => p.includes("fixed")));
+  assert.ok(css(".lay-wide .a { color: red } </style><script>").some((p) => p.includes("<")));
+  assert.ok(css(".lay-wide .a { color: red").some((p) => p.includes("not closed")));
+  const js = (j) => layoutProblems("wide", LAYOUT_META, LAYOUT_CSS, j);
+  assert.ok(js("function draw(ctx) { return ''; }").some((p) => p.includes("function render(ctx)")));
+  assert.ok(js("function render(ctx) { return document.title; }").some((p) => p.includes("the page")));
+  assert.ok(js("function render(ctx) { fetch('https://example.com'); return ''; }").some((p) => p.includes("network")));
+  assert.ok(js("function render(ctx) { return `x`; }").some((p) => p.includes("template literals")));
+  assert.ok(layoutProblems("stacked", LAYOUT_META.replace("wide", "stacked"), ".lay-stacked .a { order: 1 }", LAYOUT_JS).some((p) => p.includes("standard layout")));
+  assert.ok(layoutProblems("wide", "{", LAYOUT_CSS, LAYOUT_JS).some((p) => p.includes("not valid JSON")));
 });
 
-test("games may pick a standard or a community layout, and the card carries only the CSS it uses", () => {
+test("render places every required slot once, in every state it offers, and nothing the card would remove", () => {
+  assert.deepEqual(layoutRenderProblems(LAYOUT_JS), []);
+  assert.ok(layoutRenderProblems("function render(ctx) { return '<div data-slot=\"stage\"></div>'; }").some((p) => p.includes('data-slot="hud"')));
+  assert.ok(layoutRenderProblems(LAYOUT_JS.replace("'<p>'", "'<p data-slot=\"stage\">'")).some((p) => p.includes("with data-lay")));
+  assert.ok(layoutRenderProblems(LAYOUT_JS.replace("<b>", "<b onclick=\"x()\">")).some((p) => p.includes("event handler")));
+  assert.ok(layoutRenderProblems(LAYOUT_JS.replace("<b>", "<b style=\"color:red\">")).some((p) => p.includes("style attribute")));
+  assert.ok(layoutRenderProblems("function render(ctx) { while (true) {} }").length);
+  assert.ok(layoutRenderProblems("function render(ctx) { return 42; }").some((p) => p.includes("string")));
+  assert.ok(layoutRenderProblems(LAYOUT_JS.replace("ctx.game.name", "ctx.game.title")).some((p) => p.includes("undefined")));
+});
+
+test("games may pick a standard or a community layout, and the card carries only the layouts it uses", () => {
   assert.deepEqual(LAYOUTS, ["stacked", "side", "compact", "arena", "handheld"]);
   const meta = { id: "x", layout: "wide" };
   assert.ok(metaProblems(meta, "x").some((p) => p.includes("layout must be one of")));
   assert.ok(!metaProblems(meta, "x", ["nightfall"], [...LAYOUTS, "wide"]).some((p) => p.includes("layout")));
-  const layouts = [{ id: "wide", css: '[data-layout="wide"] .g-stage { order: 1 }' }, { id: "tall", css: '[data-layout="tall"] .g-stage { order: 2 }' }];
+  const layouts = [{ id: "wide", css: ".lay-wide .g-stage { order: 1 }", js: LAYOUT_JS }, { id: "tall", css: ".lay-tall .g-stage { order: 2 }", js: LAYOUT_JS }];
   const css = layoutCss(layouts, [{ layout: "wide" }]);
-  assert.ok(css.includes('[data-layout="wide"]') && !css.includes("tall"));
+  assert.ok(css.includes(".lay-wide") && !css.includes("tall"));
   assert.equal(layoutCss([{ id: "evil", css: "</style><script>alert(1)</script>" }]), "");
+  const b = bundle(resolve(import.meta.dirname, ".."));
+  const html = cardHtml({ ...b, layouts: [...b.layouts, ...layouts] }, { host: "web", games: [{ ...b.games[0], layout: "wide" }], single: true });
+  assert.ok(html.includes('LAYOUTS["wide"] = (function () {') && !html.includes('LAYOUTS["tall"]') && !html.includes('LAYOUTS["arena"]'));
 });
 
 test("the repository's standard themes and layouts are in the bundle", () => {
   const b = bundle(resolve(import.meta.dirname, ".."));
   for (const id of ["nightfall", "arcade", "grove", "synthwave", "overclock"]) assert.ok(b.themes.some((t) => t.id === id && t.builtIn), id);
   assert.deepEqual(b.layouts.filter((l) => l.builtIn).map((l) => l.id), LAYOUTS);
+  for (const l of b.layouts) assert.deepEqual(layoutRenderProblems(l.js), [], l.id);
   assert.deepEqual(b.problems, []);
+});
+
+const look = {
+  fonts: { display: "\"Trebuchet MS\", sans-serif" },
+  borders: { width: 2, style: "glow", corners: "round" },
+  buttons: { shape: "pill", fill: "glow", case: "upper", dark: { bg: "#ff3fa4", fg: "#120b1f" }, light: { bg: "#c2177a", fg: "#ffffff" } },
+  header: { band: { pattern: "lines", colors: ["#ff3fa4", "#2de2e6"] }, height: 40, motion: "shimmer" },
+  footer: { band: { pattern: "dots", colors: ["#2de2e6"] }, height: 16, text: "Insert coin" },
+  motion: { intro: "rise", buttons: "pulse", score: "pop" },
+};
+
+test("a theme's look is checked: named values, readable buttons, pictures only in a folder", () => {
+  assert.deepEqual(themeProblems(theme(look), "ember.json", { contributed: true }), []);
+  const bad = (over, opts = {}) => themeProblems(theme({ ...look, ...over }), "ember.json", { contributed: true, ...opts });
+  assert.ok(bad({ borders: { width: 9 } }).some((p) => p.includes("borders.width")));
+  assert.ok(bad({ buttons: { shape: "blob" } }).some((p) => p.includes("buttons.shape")));
+  assert.ok(bad({ buttons: { dark: { bg: "#ff3fa4", fg: "#ff40a0" } } }).some((p) => p.includes("contrast")));
+  assert.ok(bad({ buttons: { fill: "outline", dark: { bg: "#151515", fg: "#ffffff" } } }).some((p) => p.includes("outline")));
+  assert.ok(bad({ fonts: { display: "x;}body{background:url(https://example.com)" } }).some((p) => p.includes("fonts.display")));
+  assert.ok(bad({ header: { image: "header.svg" } }).some((p) => p.includes("folder")));
+  assert.deepEqual(bad({ header: { image: "header.svg" } }, { images: true }), []);
+  assert.ok(bad({ header: { image: "https://example.com/x.png" } }, { images: true }).some((p) => p.includes("header.image")));
+  assert.ok(bad({ header: { height: 80 } }).some((p) => p.includes("needs an image or a band")));
+  assert.ok(bad({ footer: { text: "<b>hi</b>" } }).some((p) => p.includes("plain")));
+  assert.ok(bad({ motion: { intro: "explode" } }).some((p) => p.includes("motion.intro")));
+  assert.ok(bad({ header: { band: { pattern: "lines", colors: ["red"] } } }).some((p) => p.includes("header.band.colors")));
+});
+
+test("theme pictures: SVG passes the artwork checks, PNG must be a PNG", () => {
+  assert.deepEqual(themeImageProblems("header.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>'), []);
+  assert.ok(themeImageProblems("header.svg", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').length);
+  assert.ok(themeImageProblems("header.png", new Uint8Array([1, 2, 3])).some((p) => p.includes("not a PNG")));
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(40).fill(0)]);
+  assert.deepEqual(themeImageProblems("header.png", png), []);
+  assert.ok(themeImageProblems("header.png", null).some((p) => p.includes("missing")));
+});
+
+test("a folder theme is built with its picture embedded, and its CSS holds only what the framework writes", () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#fff"/></svg>';
+  const t = theme({ ...look, header: { ...look.header, image: "header.svg" } });
+  const r = checkCommunityTheme(t, "ember", { "theme.json": "x", "header.svg": "x" }, () => svg, ["nightfall"], true);
+  assert.deepEqual(r.problems, []);
+  assert.ok(r.theme.header.src.startsWith("data:image/svg+xml;base64,"));
+  assert.ok(checkCommunityTheme(t, "ember", { "theme.json": "x", "header.svg": "x", "evil.js": "x" }, () => svg, [], true).problems.some((p) => p.includes("evil.js")));
+  const css = styleCss(r.theme);
+  assert.ok(css.includes('[data-theme="ember"] .th-header') && css.includes("gp-shimmer") && css.includes("999px"));
+  assert.ok(!/url\(|@import|<|expression/i.test(css));
+  // Values that never passed the checks are dropped, not written.
+  const forged = themeCss([{ ...r.theme, id: "forged", font: "x;}body{x:url(y)", fonts: { display: "a}b" }, buttons: { shape: "x", dark: { bg: "red;x", fg: "#fff" } } }]);
+  assert.ok(!/url\(|a\}b|red;x/.test(forged));
+});
+
+test("the card draws a theme's header and footer for the games that use it", () => {
+  const b = bundle(resolve(import.meta.dirname, ".."));
+  const g = { ...b.games[0], theme: "synthwave" };
+  const html = cardHtml(b, { host: "web", games: [g], single: true });
+  assert.ok(html.includes('"synthwave":{"header":{"src":null}'));
+  assert.ok(html.includes('[data-theme="synthwave"] .th-header'));
+  assert.ok(html.includes("prefers-reduced-motion"));
 });

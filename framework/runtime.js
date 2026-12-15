@@ -10,6 +10,7 @@
 //   GamesRuntime.instance(factory, mode)   the game's object, checked, or null
 //   GamesRuntime.svg(shapes)               what draw returned, as SVG markup (pure: also runs in Node)
 //   GamesRuntime.player(el, options)       a playable game in an element; returns { destroy, restart }
+//                                         options.root: an element around the parts, when a layout moves them
 (function (root) {
   "use strict";
 
@@ -254,7 +255,8 @@
         e.preventDefault();
       });
     });
-    box.addEventListener("click", function (e) {
+    // o.root: the element that holds every part, when a layout has moved them out of the player (card-ui.js).
+    (o.root || box).addEventListener("click", function (e) {
       var t = e.target && e.target.closest ? e.target.closest("[data-g]") : null;
       if (!t) return;
       var what = t.getAttribute("data-g");

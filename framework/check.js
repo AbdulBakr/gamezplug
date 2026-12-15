@@ -219,14 +219,15 @@ function authorProblems(author, say) {
  * put nothing else into the page's CSS; text must be readable on its background in dark and in light.
  * @param {any} t
  * @param {string} [file]
- * @param {{ contributed?: boolean, builtIn?: string[] }} [opts]
+ * @param {{ contributed?: boolean, builtIn?: string[], images?: boolean }} [opts]
  * @returns {string[]}
  */
-export function themeProblems(t, file, { contributed = false, builtIn = [] } = {}) {
+export function themeProblems(t, file, opts = {}) {
+  const { contributed = false, builtIn = [] } = opts;
   const out = [];
   const say = (m) => out.push(m);
   if (!t || typeof t !== "object" || Array.isArray(t)) return ["not a JSON object."];
-  const keys = ["$schema", "id", "name", "description", "font", "dark", "light", ...(contributed ? ["author", "version"] : [])];
+  const keys = ["$schema", "id", "name", "description", "font", ...STYLE_KEYS, "dark", "light", ...(contributed ? ["author", "version"] : [])];
   for (const k of Object.keys(t)) if (!keys.includes(k)) say(`"${k}" is not a field (framework/theme.schema.json lists them).`);
   if (!ITEM_ID.test(t.id ?? "")) say("id must be 2 to 32 lowercase letters, digits and hyphens, starting with a letter.");
   else if (file && `${t.id}.json` !== file) say("id must be the file's name.");
@@ -250,6 +251,7 @@ export function themeProblems(t, file, { contributed = false, builtIn = [] } = {
     if (contrast(c.muted, c.bg) < 3) say(`${m}: muted on bg must have a contrast of at least 3 (it is ${contrast(c.muted, c.bg).toFixed(2)}).`);
     if (contrast(c.ink, c.a1) < 3) say(`${m}: ink on a1 (button text) must have a contrast of at least 3 (it is ${contrast(c.ink, c.a1).toFixed(2)}).`);
   }
+  styleProblems(t, say, { images: Boolean(opts.images) });
   if (contributed) {
     authorProblems(t.author, say);
     if (!/^\d+\.\d+\.\d+$/.test(t.version ?? "")) say("version must look like 1.0.0.");
@@ -260,34 +262,227 @@ export function themeProblems(t, file, { contributed = false, builtIn = [] } = {
   return out;
 }
 
-export const LAYOUT_CSS_LIMIT = 12_000;
+// A theme's look beyond its colours. Every value is from a closed list, a #rrggbb colour, a font name or a number in a
+// range: the framework turns them into CSS itself (card.js themeCss), so a theme carries no CSS, no code and no link.
+// Pictures (a header or footer image) are files next to the theme, checked like cover art and embedded in the card.
+export const THEME_STYLE = {
+  borderStyles: ["solid", "dashed", "double", "glow"],
+  corners: ["square", "soft", "round"],
+  buttonShapes: ["square", "rounded", "pill", "slant"],
+  buttonFills: ["solid", "outline", "gradient", "glow"],
+  textCase: ["normal", "upper"],
+  bandPatterns: ["stripes", "lines", "serrated", "dots", "slant"],
+  bandMotions: ["none", "shimmer"],
+  imageMotions: ["none", "float"],
+  intros: ["none", "fade", "rise", "pop"],
+  buttonMotions: ["none", "pulse", "bounce", "glow"],
+  scoreMotions: ["none", "pop"],
+  images: { header: ["header.svg", "header.png"], footer: ["footer.svg", "footer.png"] },
+};
+const STYLE_KEYS = ["fonts", "borders", "buttons", "header", "footer", "motion"];
+const FONT = /^[A-Za-z0-9 ,"'-]{2,120}$/;
+const one = (list, v) => list.includes(v);
+
+function styleProblems(t, say, { images }) {
+  const S = THEME_STYLE;
+  const obj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const only = (o, what, keys) => { for (const k of Object.keys(o)) if (!keys.includes(k)) say(`${what}.${k} is not a field.`); };
+  if (t.fonts !== undefined) {
+    if (!obj(t.fonts)) say("fonts must be an object: { display }.");
+    else {
+      only(t.fonts, "fonts", ["display"]);
+      if (t.fonts.display !== undefined && !FONT.test(t.fonts.display)) say("fonts.display may hold only font names, commas and quotes (fonts on the player's device: a card loads no font files).");
+    }
+  }
+  if (t.borders !== undefined) {
+    if (!obj(t.borders)) say("borders must be an object: { width, style, corners }.");
+    else {
+      only(t.borders, "borders", ["width", "style", "corners"]);
+      if (t.borders.width !== undefined && !(Number.isInteger(t.borders.width) && t.borders.width >= 0 && t.borders.width <= 4)) say("borders.width must be a whole number of pixels from 0 to 4.");
+      if (t.borders.style !== undefined && !one(S.borderStyles, t.borders.style)) say(`borders.style must be one of ${S.borderStyles.join(", ")}.`);
+      if (t.borders.corners !== undefined && !one(S.corners, t.borders.corners)) say(`borders.corners must be one of ${S.corners.join(", ")}.`);
+    }
+  }
+  if (t.buttons !== undefined) {
+    const b = t.buttons;
+    if (!obj(b)) say("buttons must be an object: { shape, fill, case, dark, light }.");
+    else {
+      only(b, "buttons", ["shape", "fill", "case", "dark", "light"]);
+      if (b.shape !== undefined && !one(S.buttonShapes, b.shape)) say(`buttons.shape must be one of ${S.buttonShapes.join(", ")}.`);
+      if (b.fill !== undefined && !one(S.buttonFills, b.fill)) say(`buttons.fill must be one of ${S.buttonFills.join(", ")}.`);
+      if (b.case !== undefined && !one(S.textCase, b.case)) say(`buttons.case must be one of ${S.textCase.join(", ")}.`);
+      for (const m of ["dark", "light"]) {
+        const c = b[m];
+        if (c === undefined) continue;
+        if (!obj(c)) { say(`buttons.${m} must be { bg, fg, border }.`); continue; }
+        only(c, `buttons.${m}`, ["bg", "fg", "border"]);
+        const bad = ["bg", "fg"].filter((k) => !HEX.test(c[k] ?? ""));
+        for (const k of bad) say(`buttons.${m}.${k} must be a colour like #1a2b3c.`);
+        if (c.border !== undefined && !HEX.test(c.border)) say(`buttons.${m}.border must be a colour like #1a2b3c.`);
+        if (bad.length) continue;
+        if (contrast(c.fg, c.bg) < 4.5) say(`buttons.${m}: fg on bg must have a contrast of at least 4.5 (it is ${contrast(c.fg, c.bg).toFixed(2)}).`);
+        // An outline button shows bg as its text and border on the page.
+        if (b.fill === "outline" && t[m] && HEX.test(t[m].bg ?? "") && contrast(c.bg, t[m].bg) < 4.5) say(`buttons.${m}: with an outline fill, bg is the text colour on the page: it needs a contrast of at least 4.5 on ${m}.bg (it is ${contrast(c.bg, t[m].bg).toFixed(2)}).`);
+      }
+    }
+  }
+  for (const part of ["header", "footer"]) {
+    const h = t[part];
+    if (h === undefined) continue;
+    if (!obj(h)) { say(`${part} must be an object: { image, band, height, motion${part === "footer" ? ", text" : ""} }.`); continue; }
+    only(h, part, ["image", "band", "height", "motion", ...(part === "footer" ? ["text"] : [])]);
+    const [lo, hi] = part === "header" ? [32, 160] : [8, 64];
+    if (h.height !== undefined && !(Number.isInteger(h.height) && h.height >= lo && h.height <= hi)) say(`${part}.height must be a whole number of pixels from ${lo} to ${hi}.`);
+    if (h.image !== undefined) {
+      if (!one(S.images[part], h.image)) say(`${part}.image must be ${S.images[part].join(" or ")}, a file next to theme.json.`);
+      else if (!images) say(`${part}.image needs the theme as a folder: community/themes/<id>/theme.json with ${h.image} next to it.`);
+    }
+    if (h.band !== undefined) {
+      const b = h.band;
+      if (!obj(b)) say(`${part}.band must be { pattern, colors }.`);
+      else {
+        only(b, `${part}.band`, ["pattern", "colors"]);
+        if (!one(S.bandPatterns, b.pattern)) say(`${part}.band.pattern must be one of ${S.bandPatterns.join(", ")}.`);
+        if (!Array.isArray(b.colors) || b.colors.length < 1 || b.colors.length > 5 || b.colors.some((c) => !HEX.test(c))) say(`${part}.band.colors must be 1 to 5 colours like #1a2b3c.`);
+      }
+    }
+    if (h.image === undefined && h.band === undefined && !(part === "footer" && h.text)) say(`${part} needs an image or a band${part === "footer" ? " or text" : ""}.`);
+    const motions = h.image !== undefined ? [...new Set([...S.bandMotions, ...S.imageMotions])] : S.bandMotions;
+    if (h.motion !== undefined && !one(motions, h.motion)) say(`${part}.motion must be one of ${motions.join(", ")}.`);
+    if (part === "footer" && h.text !== undefined && !text(h.text, 1, 60)) say("footer.text: plain text, up to 60 characters.");
+  }
+  if (t.motion !== undefined) {
+    const m = t.motion;
+    if (!obj(m)) say("motion must be an object: { intro, buttons, score }.");
+    else {
+      only(m, "motion", ["intro", "buttons", "score"]);
+      if (m.intro !== undefined && !one(S.intros, m.intro)) say(`motion.intro must be one of ${S.intros.join(", ")}.`);
+      if (m.buttons !== undefined && !one(S.buttonMotions, m.buttons)) say(`motion.buttons must be one of ${S.buttonMotions.join(", ")}.`);
+      if (m.score !== undefined && !one(S.scoreMotions, m.score)) say(`motion.score must be one of ${S.scoreMotions.join(", ")}.`);
+    }
+  }
+}
+
+export const THEME_IMAGE_LIMITS = { svg: 60_000, png: 150_000 };
+
+/**
+ * The problems with a theme's header or footer picture: an SVG passes the same checks as cover art; a PNG must be a
+ * real PNG. `data` is the SVG's text or the PNG's bytes (a Uint8Array).
+ * @param {string} name
+ * @param {string | Uint8Array | null} data
+ * @returns {string[]}
+ */
+export function themeImageProblems(name, data) {
+  if (data === null || data === undefined) return [`${name} is missing.`];
+  if (name.endsWith(".svg")) {
+    if (typeof data !== "string") return [`${name} is not text.`];
+    if (data.length > THEME_IMAGE_LIMITS.svg) return [`${name} is ${data.length} characters; at most ${THEME_IMAGE_LIMITS.svg}.`];
+    return svgProblems(data).map((p) => p.replace(/^cover\.svg/, name));
+  }
+  if (name.endsWith(".png")) {
+    if (typeof data === "string") return [`${name} is not a PNG.`];
+    if (data.length > THEME_IMAGE_LIMITS.png) return [`${name} is ${data.length} bytes; at most ${THEME_IMAGE_LIMITS.png}.`];
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (data.length < 33 || sig.some((b, i) => data[i] !== b)) return [`${name} is not a PNG.`];
+    return [];
+  }
+  return [`${name}: a picture is .svg or .png.`];
+}
+
+/** The files a theme folder may hold. */
+export const THEME_FILES = ["theme.json", "README.md", ...THEME_STYLE.images.header, ...THEME_STYLE.images.footer];
+
+/**
+ * Checks one community theme and builds it as the bundle holds it, pictures as data: addresses. `files` lists the
+ * folder's files (empty for a single-file theme); `load(name)` gives a picture's text (SVG) or bytes (PNG). The website
+ * runs this same function on what it reads from GitHub. Node only (Buffer).
+ * @param {any} t
+ * @param {string} id
+ * @param {Record<string, unknown>} files
+ * @param {(name: string) => string | Uint8Array | null} load
+ * @param {string[]} builtInIds
+ * @param {boolean} folder
+ * @returns {{ problems: string[], theme: any }}
+ */
+export function checkCommunityTheme(t, id, files, load, builtInIds, folder) {
+  const problems = themeProblems(t, `${id}.json`, { contributed: true, builtIn: builtInIds, images: folder });
+  for (const f of Object.keys(files)) if (!THEME_FILES.includes(f)) problems.push(`${f} is not part of a theme folder (${THEME_FILES.join(", ")}).`);
+  const pics = {};
+  for (const part of ["header", "footer"]) {
+    const name = t?.[part]?.image;
+    if (!name || !THEME_STYLE.images[part].includes(name)) continue;
+    const data = name in files ? load(name) : null;
+    const bad = themeImageProblems(name, data);
+    if (bad.length) problems.push(...bad);
+    else pics[part] = name.endsWith(".svg") ? `data:image/svg+xml;base64,${Buffer.from(data, "utf8").toString("base64")}` : `data:image/png;base64,${Buffer.from(data).toString("base64")}`;
+  }
+  if (problems.length) return { problems, theme: null };
+  return { problems, theme: { ...themeLook(t, pics), author: credit(t.author), version: t.version, builtIn: false } };
+}
+
+const credit = (a) => ({ name: a.name, ...(a.github ? { github: a.github } : {}), ...(a.url ? { url: a.url } : {}) });
+
+/**
+ * A checked theme as the bundle holds it: only the fields the card reads, pictures as data: addresses.
+ * @param {any} t
+ * @param {Record<string, string>} pics
+ * @returns {any}
+ */
+export function themeLook(t, pics) {
+  const out = { id: t.id, name: t.name, description: t.description ?? "", font: t.font, dark: t.dark, light: t.light };
+  if (t.fonts) out.fonts = { ...(t.fonts.display ? { display: t.fonts.display } : {}) };
+  if (t.borders) out.borders = { ...t.borders };
+  if (t.buttons) out.buttons = { ...t.buttons };
+  for (const part of ["header", "footer"]) {
+    const h = t[part];
+    if (!h) continue;
+    out[part] = { ...(h.band ? { band: { pattern: h.band.pattern, colors: [...h.band.colors] } } : {}), ...(h.height ? { height: h.height } : {}), ...(h.motion ? { motion: h.motion } : {}), ...(h.text ? { text: h.text } : {}), ...(pics[part] ? { src: pics[part] } : {}) };
+  }
+  if (t.motion) out.motion = { ...t.motion };
+  return out;
+}
+
+// Layouts. A layout is a package, the BizPlug way: layout.json, layout.css and layout.js, one function,
+// `function render(ctx)`, that returns the play screen as HTML with named slots (`data-slot="stage"` and the others);
+// the card puts the live game's parts into them. A layout runs no code of its own in the card beyond render, and
+// everything people do goes through attributes the card handles (data-lay, data-say, data-href).
+export const LAYOUT_LIMITS = { css: 16_000, js: 24_000, html: 60_000 };
+/** The slots a layout places: these four always, exactly once; the rest at most once. */
+export const LAYOUT_SLOTS = { required: ["stage", "hud", "buttons", "pad"], optional: ["status", "progress", "header", "footer", "after"] };
 // What layout CSS may not hold: no outside resources, no way out of the layout's own elements, no code.
 const CSS_FORBIDDEN = [
-  [/@import|@font-face|@namespace|@charset|@property|@layer|@container|@keyframes/i, "an at-rule other than @media and @supports"],
+  [/@import|@font-face|@namespace|@charset|@property|@layer|@container/i, "an at-rule other than @media, @supports and @keyframes"],
   [/url\s*\(|image-set\s*\(|image\s*\(|-webkit-image-set/i, "url() or images (a layout loads nothing)"],
   [/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i, "code"],
   [/</, "< (no tags)"],
   [/\\/, "backslash escapes"],
-  [/position\s*:\s*(fixed|sticky)/i, "position: fixed or sticky (a layout stays inside the player)"],
-  [/content\s*:/i, "content (a layout adds no text)"],
+  [/position\s*:\s*(fixed|sticky)/i, "position: fixed or sticky (a layout stays inside the card)"],
   [/(^|[^-\w])(html|body|:root)\b/i, "the page itself (html, body, :root)"],
+];
+// What render's HTML may not hold (the card removes these anyway).
+const HTML_FORBIDDEN = [
+  [/<\s*(script|style|link|meta|iframe|object|embed|form|base|frame)\b/i, "a script, style, link, frame or form tag"],
+  [/\son[a-z]+\s*=/i, "an inline event handler (onclick= and the like)"],
+  [/javascript:|vbscript:|data:text\/html/i, "a javascript: address"],
+  [/\sstyle\s*=/i, "a style attribute (put styles in layout.css)"],
 ];
 
 /**
- * The problems with a layout: its layout.json (text) and layout.css. Every rule's selectors must start with
- * `[data-layout="<id>"]`, inside @media or @supports at most one level deep, so a layout changes only the player
- * of the games that pick it.
+ * The problems with a layout package, without running it (what the website checks on every read): layout.json,
+ * layout.css and layout.js. Built-in layouts need no author or version; contributed ones need both and their own id.
  * @param {string} id
  * @param {string | null} metaText
  * @param {string | null} css
- * @param {{ builtIn?: string[] }} [opts]
+ * @param {string | null} js
+ * @param {{ builtIn?: string[], contributed?: boolean }} [opts]
  * @returns {string[]}
  */
-export function layoutProblems(id, metaText, css, { builtIn = LAYOUTS } = {}) {
+export function layoutProblems(id, metaText, css, js, opts = {}) {
+  const { builtIn = LAYOUTS, contributed = true } = opts;
   const out = [];
   const say = (m) => out.push(m);
   if (!ITEM_ID.test(id ?? "")) return ["the folder's name must be 2 to 32 lowercase letters, digits and hyphens, starting with a letter."];
-  if (builtIn.includes(id)) say(`"${id}" is a built-in layout's id.`);
+  if (contributed && builtIn.includes(id)) say(`"${id}" is a standard layout's id.`);
   let meta = null;
   try {
     meta = JSON.parse(metaText ?? "");
@@ -297,55 +492,179 @@ export function layoutProblems(id, metaText, css, { builtIn = LAYOUTS } = {}) {
   if (meta !== null) {
     if (typeof meta !== "object" || Array.isArray(meta)) say("layout.json is not a JSON object.");
     else {
-      for (const k of Object.keys(meta)) if (!["$schema", "id", "name", "description", "author", "version"].includes(k)) say(`layout.json: "${k}" is not a field.`);
+      for (const k of Object.keys(meta)) if (!["$schema", "id", "name", "description", "suits", "author", "version"].includes(k)) say(`layout.json: "${k}" is not a field.`);
       if (meta.id !== id) say(`layout.json: id must be the folder's name, "${id}".`);
       if (!text(meta.name, 2, 30)) say("layout.json: name: 2 to 30 characters.");
-      if (!text(meta.description, 10, 200)) say("layout.json: description: one sentence, 10 to 200 characters: how it arranges the player and the games it suits.");
-      authorProblems(meta.author, (m) => say("layout.json: " + m));
-      if (!/^\d+\.\d+\.\d+$/.test(meta.version ?? "")) say("layout.json: version must look like 1.0.0.");
+      if (!text(meta.description, 10, 240)) say("layout.json: description: one or two sentences, 10 to 240 characters: how it arranges the play screen.");
+      if (meta.suits !== undefined && !text(meta.suits, 2, 80)) say("layout.json: suits: the games it suits, up to 80 characters.");
+      if (contributed) {
+        authorProblems(meta.author, (m) => say("layout.json: " + m));
+        if (!/^\d+\.\d+\.\d+$/.test(meta.version ?? "")) say("layout.json: version must look like 1.0.0.");
+      }
       const all = JSON.stringify(meta);
       if (SECRET.test(all)) say("layout.json looks like it holds a secret.");
       if (/<[a-z!/]/i.test(all)) say("layout.json: text must be plain: no HTML.");
     }
   }
-  if (typeof css !== "string" || !css.trim()) return [...out, "layout.css is missing."];
-  if (css.length > LAYOUT_CSS_LIMIT) say(`layout.css is ${css.length} characters; at most ${LAYOUT_CSS_LIMIT}.`);
+  out.push(...layoutCssProblems(id, css), ...layoutJsProblems(js));
+  return [...new Set(out)];
+}
+
+/** layout.css: every selector starts with .lay-<id>, @keyframes are named lay-<id>-<name>, nothing loads. */
+export function layoutCssProblems(id, css) {
+  const out = [];
+  const say = (m) => out.push(m);
+  if (typeof css !== "string" || !css.trim()) return ["layout.css is missing."];
+  if (css.length > LAYOUT_LIMITS.css) say(`layout.css is ${css.length} characters; at most ${LAYOUT_LIMITS.css}.`);
   if (SECRET.test(css)) say("layout.css looks like it holds a secret.");
   const plain = css.replace(/\/\*[\s\S]*?\*\//g, " ");
   if (/\/\*|\*\//.test(plain)) say("layout.css: a comment is not closed.");
-  if (/["']/.test(plain.replace(new RegExp(`\\[data-layout="${id}"\\]`, "g"), ""))) say("layout.css: quotes only in [data-layout=\"" + id + "\"].");
   for (const [re, what] of CSS_FORBIDDEN) if (re.test(plain)) say(`layout.css uses ${what}, which a layout may not.`);
-  const scope = `[data-layout="${id}"]`;
-  const selectorOk = (sel) => sel.split(",").every((s) => s.trim().startsWith(scope) && !/[{}@;]/.test(s));
-  // Walk the blocks: a rule is `selectors { declarations }`; an at-rule is `@media|@supports ... { rules }`.
-  let depth = 0;
+  const scope = new RegExp(`^\\.lay-${id}(?=$|[\\s.:#\\[>+~-])`);
+  const selectorOk = (sel) => sel.split(",").every((x) => scope.test(x.trim()) && !/[{}@;]/.test(x));
+  // Blocks: a rule is `selectors { declarations }`; @media and @supports hold rules; @keyframes holds from/to/%.
+  const stack = [];
   let head = "";
-  let atDepth = [];
   for (const ch of plain) {
     if (ch === "{") {
       const h = head.trim();
       head = "";
-      if (/^@(media|supports)\b/i.test(h)) {
-        if (depth > 0) say("layout.css: @media and @supports go at the top, not inside another block.");
-        atDepth.push(depth);
-      } else if (h.startsWith("@")) say(`layout.css: "${h.slice(0, 40)}" is not allowed.`);
-      else if (depth !== atDepth.length) say("layout.css: a rule inside a rule is not allowed.");
-      else if (!selectorOk(h)) say(`layout.css: every selector must start with ${scope} ("${h.slice(0, 60)}" does not).`);
-      depth++;
+      const top = stack[stack.length - 1];
+      if (top === "keyframes") {
+        if (!/^(from|to|\d{1,3}(\.\d+)?%)(\s*,\s*(from|to|\d{1,3}(\.\d+)?%))*$/.test(h)) say(`layout.css: "${h.slice(0, 30)}" is not a keyframe.`);
+        stack.push("frame");
+      } else if (top === "rule" || top === "frame") {
+        say("layout.css: a rule inside a rule is not allowed.");
+        stack.push("rule");
+      } else if (/^@(media|supports)\b/i.test(h)) {
+        if (stack.length) say("layout.css: @media and @supports go at the top, not inside another block.");
+        stack.push("at");
+      } else if (/^@keyframes\b/i.test(h)) {
+        if (!new RegExp(`^@keyframes\\s+lay-${id}-[a-z0-9-]+$`, "i").test(h)) say(`layout.css: name every @keyframes lay-${id}-<name> ("${h.slice(0, 40)}").`);
+        stack.push("keyframes");
+      } else if (h.startsWith("@")) {
+        say(`layout.css: "${h.slice(0, 40)}" is not allowed.`);
+        stack.push("rule");
+      } else {
+        if (!selectorOk(h)) say(`layout.css: every selector must start with .lay-${id} ("${h.slice(0, 60)}" does not).`);
+        stack.push("rule");
+      }
     } else if (ch === "}") {
-      if (depth === 0) {
+      if (!stack.length) {
         say("layout.css: a } has no {.");
         break;
       }
-      depth--;
-      if (atDepth.length && atDepth[atDepth.length - 1] === depth) atDepth.pop();
+      stack.pop();
       head = "";
-    } else if (ch === ";" && depth === atDepth.length) {
+    } else if (ch === ";" && (!stack.length || stack[stack.length - 1] === "at")) {
       if (head.trim()) say(`layout.css: "${head.trim().slice(0, 40)}" is not a rule.`);
       head = "";
-    } else if (depth === atDepth.length) head += ch;
+    } else if (!stack.length || stack[stack.length - 1] === "at" || stack[stack.length - 1] === "keyframes") head += ch;
   }
-  if (depth !== 0) say("layout.css: a { is not closed.");
+  if (stack.length) say("layout.css: a { is not closed.");
   else if (head.trim()) say(`layout.css: "${head.trim().slice(0, 40)}" is not a rule.`);
+  return out;
+}
+
+/** layout.js on its own: one `function render(ctx)`, and nothing a game may not use either. */
+export function layoutJsProblems(js) {
+  const out = [];
+  if (typeof js !== "string" || !js.trim()) return ["layout.js is missing."];
+  if (js.length > LAYOUT_LIMITS.js) out.push(`layout.js is ${js.length} characters; at most ${LAYOUT_LIMITS.js}.`);
+  if (!/^\s*(\/\/[^\n]*\n|\/\*[\s\S]*?\*\/|\s)*function render\s*\(\s*ctx\s*\)\s*\{/.test(js)) out.push("layout.js must start with `function render(ctx) {` (comments before it are fine).");
+  const c = codeOnly(js);
+  if (/`/.test(c)) out.push("layout.js: use ' or \" strings joined with +, not template literals.");
+  if (/\\u\{?[0-9a-f]/i.test(c) || /\\x[0-9a-f]{2}/i.test(c)) out.push("layout.js: escaped names are not allowed outside strings.");
+  for (const [re, what] of FORBIDDEN_CODE) if (re.test(c)) out.push(`layout.js uses ${what}, which a layout may not.`);
+  if (SECRET.test(js)) out.push("layout.js looks like it holds a secret.");
+  return out;
+}
+
+/** The files a layout folder may hold. */
+export const LAYOUT_FILES = ["layout.json", "layout.css", "layout.js", "README.md"];
+
+/**
+ * A checked layout package as the bundle holds it (the website builds the same from what it reads).
+ * @param {any} m
+ * @param {string} css
+ * @param {string} js
+ * @param {boolean} builtIn
+ * @returns {any}
+ */
+export function layoutPackage(m, css, js, builtIn) {
+  return {
+    id: m.id, name: m.name, description: m.description, ...(m.suits ? { suits: m.suits } : {}), builtIn,
+    ...(builtIn ? {} : { author: credit(m.author), version: m.version }),
+    css: css.trim(), js: js.trim(),
+  };
+}
+
+/** A made-up game and context, as the card gives render, for the checks. */
+export function sampleLayoutCtx(ui) {
+  ui = ui || {};
+  const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  return {
+    game: { id: "sample", name: "Sample <Game>", summary: "A game for the checks.", category: "arcade", categoryName: "Arcade", author: "A Dev", version: "1.0.0", minutes: 3, goal: "Catch the stars.", controls: [{ keys: "Left and right", does: "Move" }], tips: ["Watch the sky."], cover: "" },
+    best: 120, mode: "dark", host: "chat", single: false, theme: { header: true, footer: true }, ui,
+    h: esc,
+    icon: () => '<svg viewBox="0 0 20 20" aria-hidden="true"></svg>',
+  };
+}
+
+/**
+ * Runs render(ctx) in a sandbox (CI only: the website never runs a layout) with a sample game, again with each
+ * data-lay state it offers, and checks its HTML: a string, every required slot exactly once, the others at most once,
+ * and nothing the card would remove.
+ * @param {string} js
+ * @returns {string[]}
+ */
+export function layoutRenderProblems(js) {
+  const out = [];
+  // render runs inside the sandbox, with a time limit on every call (a loop that never ends is stopped).
+  const box = vm.createContext({ __ui: {} });
+  try {
+    vm.runInContext(`var __render = (function () {\n"use strict";\n${js}\nreturn render;\n})();\nvar __sample = ${sampleLayoutCtx.toString()};`, box, { timeout: 500 });
+  } catch (e) {
+    return ["layout.js could not be loaded: " + String((e && e.message) || e)];
+  }
+  if (vm.runInContext("typeof __render", box) !== "function") return ["layout.js must define render."];
+  const look = (html, when) => {
+    if (typeof html !== "string") return [`render(ctx) must return a string of HTML${when}.`];
+    const p = [];
+    if (html.length > LAYOUT_LIMITS.html) p.push(`render(ctx) returned ${html.length} characters${when}; at most ${LAYOUT_LIMITS.html}.`);
+    const count = (slot) => (html.match(new RegExp(`data-slot\\s*=\\s*["']${slot}["']`, "g")) || []).length;
+    for (const s of LAYOUT_SLOTS.required) if (count(s) !== 1) p.push(`render(ctx) must place data-slot="${s}" exactly once${when} (it does ${count(s)} times).`);
+    for (const s of LAYOUT_SLOTS.optional) if (count(s) > 1) p.push(`render(ctx) places data-slot="${s}" more than once${when}.`);
+    const other = (html.match(/data-slot\s*=\s*["']([^"']*)["']/g) || []).map((m) => m.replace(/.*["']([^"']*)["']$/, "$1")).filter((x) => ![...LAYOUT_SLOTS.required, ...LAYOUT_SLOTS.optional].includes(x));
+    if (other.length) p.push(`render(ctx): ${[...new Set(other)].join(", ")} is not a slot (${[...LAYOUT_SLOTS.required, ...LAYOUT_SLOTS.optional].join(", ")}).`);
+    for (const [re, what] of HTML_FORBIDDEN) if (re.test(html)) p.push(`render(ctx) returns ${what}${when}, which a layout may not.`);
+    if (/<[^>]*\[object |undefined|NaN/.test(html)) p.push(`render(ctx) writes undefined, NaN or an object${when}: check the ctx fields it uses.`);
+    return p;
+  };
+  const call = (ui) => {
+    try {
+      box.__ui = JSON.parse(JSON.stringify(ui));
+      const html = vm.runInContext("__render(__sample(__ui))", box, { timeout: 500 });
+      return { html: typeof html === "string" ? String(html) : html };
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      return { error: /timed out/i.test(m) ? "it took more than half a second (a loop that never ends?)" : m };
+    }
+  };
+  const first = call({});
+  if (first.error) return [`render(ctx) stopped: ${first.error}`];
+  out.push(...look(first.html, ""));
+  // Every state the layout offers with data-lay="key:value;..." is drawn too.
+  const states = new Set((String(first.html).match(/data-lay\s*=\s*["']([^"']*)["']/g) || []).map((m) => m.replace(/^[^"']*["']|["']$/g, "")));
+  for (const st of [...states].slice(0, 20)) {
+    const ui = {};
+    for (const pair of st.split(";")) {
+      const [k, v = ""] = pair.split(":");
+      if (k) ui[k.trim()] = v.trim();
+    }
+    const r = call(ui);
+    if (r.error) out.push(`render(ctx) stopped with data-lay="${st}": ${r.error}`);
+    else out.push(...look(r.html, ` with data-lay="${st}"`));
+  }
   return [...new Set(out)];
 }
