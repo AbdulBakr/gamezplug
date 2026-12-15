@@ -217,6 +217,10 @@ function authorProblems(author, say) {
  * The problems with a theme, given its file's name (`<id>.json`) and whether it is contributed (then it needs an
  * author and a version, and its id must not be a built-in one, `builtIn`). Colours are #rrggbb only, so a theme can
  * put nothing else into the page's CSS; text must be readable on its background in dark and in light.
+ * @param {any} t
+ * @param {string} [file]
+ * @param {{ contributed?: boolean, builtIn?: string[] }} [opts]
+ * @returns {string[]}
  */
 export function themeProblems(t, file, { contributed = false, builtIn = [] } = {}) {
   const out = [];
@@ -273,6 +277,11 @@ const CSS_FORBIDDEN = [
  * The problems with a layout: its layout.json (text) and layout.css. Every rule's selectors must start with
  * `[data-layout="<id>"]`, inside @media or @supports at most one level deep, so a layout changes only the player
  * of the games that pick it.
+ * @param {string} id
+ * @param {string | null} metaText
+ * @param {string | null} css
+ * @param {{ builtIn?: string[] }} [opts]
+ * @returns {string[]}
  */
 export function layoutProblems(id, metaText, css, { builtIn = LAYOUTS } = {}) {
   const out = [];
