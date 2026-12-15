@@ -1,4 +1,17 @@
-# Contributing a game
+# Contributing
+
+Three things can be contributed by pull request, each credited to you and live on [www.gamezplug.ai](https://www.gamezplug.ai)
+within about fifteen minutes of the merge, with no release:
+
+| What | Where | Guide |
+| --- | --- | --- |
+| A game | `games/<id>/` | This page |
+| A theme (colours, dark and light) | `community/themes/<id>.json` | [THEMES.md](THEMES.md) |
+| A layout (how the player is arranged) | `community/layouts/<id>/` | [LAYOUTS.md](LAYOUTS.md) |
+
+One of them per pull request. The five standard themes and five standard layouts are maintained with the framework.
+
+## Contributing a game
 
 The path from an idea to a game in the directory:
 
@@ -18,15 +31,15 @@ The path from an idea to a game in the directory:
    that opened the pull request) and press *Send to production*: a one-time fee of $5.99 for a new game. Updates to a
    game that is already live are free. The *Production fee* check passes once it is paid.
 7. **Review.** A maintainer plays it and reviews the code. They may ask for changes.
-8. **Merge is the release.** Within minutes the game is on the website, in the directory plug-in and a plug-in of its
-   own. A comment on the pull request says where.
+8. **Merge is the release.** The website reads `main`: within about fifteen minutes the game is on the website, in
+   the directory plug-in and a plug-in of its own. A comment on the pull request says where once it is live.
 
 ## What the checks look at
 
 | Check | What it means |
 | --- | --- |
-| Scope | A community pull request changes one game folder (or one `plugins/<id>.json`) and nothing else. |
-| Metadata | `game.json` has every required field, plain text only, an open license, a known theme and category. |
+| Scope | A community pull request changes one game folder, one theme, one layout or one `plugins/<id>.json`, and nothing else. |
+| Metadata | `game.json` has every required field, plain text only, an open license, a known theme, layout and category. |
 | Code | `game.js` starts with `function game(ctx) {`, is at most 48,000 characters, and uses none of: the page (`document`, `window`, ...), the network, timers, `eval` or `Function`, the clock (`Date`), `Math.random`, prototypes or constructors, template literals. |
 | Play | The game is played for a minute with made-up key presses, dark and light, restarting after each game over. It must not throw, stall (5 seconds for the minute) or draw anything but rect, circle, poly, line and text. |
 | Artwork | `cover.svg` is shapes, text, gradients and clip paths only: no scripts, event handlers, styles, outside links or images. |
@@ -50,7 +63,7 @@ The path from an idea to a game in the directory:
 
 - **A standalone plug-in listing.** Host your own gaming MCP server and list it: `plugins/<id>.json`
   ([docs/standalone-plugins.md](docs/standalone-plugins.md)). It must be open source (`repository`) and https.
-- **A theme.** `framework/themes/<id>.json`, nine colours for dark and for light. Maintainers review theme pull
-  requests separately.
+- **A theme or a layout.** See [THEMES.md](THEMES.md) and [LAYOUTS.md](LAYOUTS.md). A game may use a community theme
+  or layout once it is merged: add the theme or layout first, then the game.
 - **The framework.** Changes to `framework/`, `scripts/` and `.github/` are reviewed by maintainers and checked
   against every game.

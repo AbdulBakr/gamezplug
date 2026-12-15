@@ -20,6 +20,19 @@ export function themeCss(themes, siteTheme = "nightfall") {
   return out.join("\n");
 }
 
+/**
+ * The CSS of the contributed layouts the card's games use (built-in layouts are in runtime.css). Each passed
+ * layoutProblems in check.js: every selector starts with [data-layout="<id>"], and it holds no url(), no code and no
+ * "<", so it can only rearrange the player of the games that pick it.
+ */
+export function layoutCss(layouts = [], games = null) {
+  const used = games ? new Set(games.map((g) => g.layout)) : null;
+  return layouts
+    .filter((l) => l.css && ID.test(l.id) && (!used || used.has(l.id)) && !/</.test(l.css))
+    .map((l) => `/* layout: ${l.id} */\n${l.css}`)
+    .join("\n");
+}
+
 /** The catalog as the card reads it: no code, covers as data: addresses. */
 export function cardData(bundle, opts = {}) {
   const games = (opts.games ?? bundle.games).map((g) => ({
@@ -62,6 +75,7 @@ ${csp}
 <style>
 ${themeCss(bundle.themes, opts.siteTheme)}
 ${f.runtimeCss}
+${layoutCss(bundle.layouts, games)}
 ${f.cardCss}
 </style>
 </head>

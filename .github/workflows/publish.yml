@@ -1,12 +1,14 @@
 name: Publish catalog
 
-# Merge is the release: on every push to main that changes a game, a listing or the framework, the catalog is built
-# again, published on GitHub Pages (catalog.json, covers) and the platform is asked to build again, so the website
-# and the plug-ins show the change within minutes.
+# Merge is the release, as for BizPlug's themes and layouts. The website (www.gamezplug.ai) reads games/, community/
+# and plugins/ from main at request time and checks each file again on every read, so a merged game, theme or layout
+# is live there within about fifteen minutes, with no build. This workflow publishes catalog.json on GitHub Pages
+# (when Pages is on), asks the platform to build again when one is wanted (a framework change: the deploy hook), and
+# comments on the merged pull request once the site carries the change.
 on:
   push:
     branches: [main]
-    paths: ["games/**", "plugins/**", "catalog/**", "framework/**"]
+    paths: ["games/**", "community/**", "plugins/**", "catalog/**", "framework/**"]
   workflow_dispatch:
 
 permissions:
@@ -45,20 +47,59 @@ jobs:
         env:
           HOOK: ${{ secrets.GAMES_DEPLOY_HOOK }}
         run: |
-          if [ -z "$HOOK" ]; then echo "::warning::GAMES_DEPLOY_HOOK is not set: the platform picks the change up with its next deployment."; exit 0; fi
+          # Games, themes and layouts need no build: the site reads them from main. A framework change does.
+          if [ -z "$HOOK" ]; then echo "::notice::GAMES_DEPLOY_HOOK is not set: a framework change goes live with the platform's next deployment."; exit 0; fi
           curl -fsS -X POST "$HOOK" > /dev/null && echo "started=true" >> "$GITHUB_OUTPUT"
-      - name: Tell the contributor
-        if: steps.build.outputs.started == 'true' && vars.GAMES_SITE_URL != ''
+      - name: Tell the contributor when it is live
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          SITE: ${{ vars.GAMES_SITE_URL }}
+          SITE: ${{ vars.GAMES_SITE_URL || 'https://www.gamezplug.ai' }}
         run: |
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" -q '.[0].number' 2>/dev/null || true)
-          [ -n "$pr" ] || exit 0
-          games=$(git diff --name-only HEAD~1 HEAD -- 'games/*/game.json' | cut -d/ -f2 | sort -u)
-          [ -n "$games" ] || exit 0
-          body="Merged and publishing. Within a few minutes:"
-          for g in $games; do body="$body"$'\n'"- $SITE/games/$g"; done
-          gh api "repos/$REPO/issues/$pr/comments" -f body="$body" > /dev/null
+          if [ -z "$pr" ]; then echo "This push has no pull request to comment on."; exit 0; fi
+          changed=$(git diff --name-only --diff-filter=AM HEAD~1 HEAD)
+          # What the merge adds or changes, as "kind id version" lines, read from the files on main.
+          items=""
+          for g in $(echo "$changed" | grep -E '^games/[^/]+/' | cut -d/ -f2 | sort -u); do
+            [ -f "games/$g/game.json" ] && items="$items"$'\n'"games $g $(jq -r .version "games/$g/game.json")"
+          done
+          for t in $(echo "$changed" | grep -E '^community/themes/[^/]+\.json$'); do
+            items="$items"$'\n'"themes $(basename "$t" .json) $(jq -r .version "$t")"
+          done
+          for l in $(echo "$changed" | grep -E '^community/layouts/[^/]+/' | cut -d/ -f3 | sort -u); do
+            [ -f "community/layouts/$l/layout.json" ] && items="$items"$'\n'"layouts $l $(jq -r .version "community/layouts/$l/layout.json")"
+          done
+          items=$(echo "$items" | sed '/^$/d')
+          if [ -z "$items" ]; then echo "No game, theme or layout was added or changed."; exit 0; fi
+          # Live when the site's catalog lists it at the version on main. -L: the bare domain redirects to www.
+          is_live() { curl -fsSL "$SITE/api/catalog" | jq -e --arg k "$1" --arg id "$2" --arg v "$3" '.[$k][] | select(.id == $id and ((.version // $v) == $v))' > /dev/null 2>&1; }
+          all_live() { while read -r k id v; do is_live "$k" "$id" "$v" || return 1; done <<< "$items"; }
+          live=no
+          # The site reads main again within about fifteen minutes: look every 30 seconds for up to 20.
+          for i in $(seq 1 40); do
+            if all_live; then live=yes; break; fi
+            sleep 30
+          done
+          {
+            echo "<!-- gamezplug-live -->"
+            if [ "$live" = "yes" ]; then
+              echo "## Live on GamezPlug"
+              echo
+              while read -r k id v; do
+                case "$k" in
+                  games) echo "- Game **$id** $v: $SITE/games/$id, in the directory plug-in and as a plug-in of its own";;
+                  themes) echo "- Theme **$id** $v: $SITE/themes, for every game's \`theme\`";;
+                  layouts) echo "- Layout **$id** $v: $SITE/layouts, for every game's \`layout\`";;
+                esac
+              done <<< "$items"
+              echo
+              echo "To change it, open a pull request that changes its files and raises its version."
+            else
+              echo "## Merged, not live yet"
+              echo
+              echo "After 20 minutes $SITE does not list this change yet. It goes live when the site next reads main. If the site leaves a file out, its checks name why; a maintainer can look."
+            fi
+          } > comment.md
+          gh pr comment "$pr" --repo "$REPO" --body-file comment.md

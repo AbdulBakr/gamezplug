@@ -84,10 +84,13 @@ see [SECURITY.md](../SECURITY.md) for why.
 `game.json` ([game.schema.json](game.schema.json)) holds the name, summary, description, category, tags, author,
 version, license, instructions (goal, controls, tips), theme, layout, minutes, artwork text and chat prompts.
 
-- **Themes** ([themes/](themes/)): `nightfall` (default), `arcade`, `grove`. Each sets the nine colours for dark and
-  light and a font.
-- **Layouts**: `stacked` (HUD above the board, touch pad below; the default), `side` (HUD and pad beside the board on
-  wide screens), `compact` (labels hidden, for small boards).
+- **Themes**: the standard ones in [themes/](themes/) are `nightfall` (default), `arcade`, `grove`, `synthwave` and
+  `overclock`; community themes are in `community/themes/` ([THEMES.md](../THEMES.md)). Each sets the nine colours
+  for dark and light and a font.
+- **Layouts**: the standard ones, in `runtime.css`, are `stacked` (HUD above the board, touch pad below; the default),
+  `side` (HUD and pad beside the board on wide screens), `compact` (labels hidden, for small boards), `arena` (a big
+  board with a scoreboard under it) and `handheld` (a bezel over a controller pad); community layouts are in
+  `community/layouts/` ([LAYOUTS.md](../LAYOUTS.md)). The card adds the CSS of the community layouts its games use.
 
 ## The other pieces
 

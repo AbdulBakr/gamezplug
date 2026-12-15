@@ -1,0 +1,9 @@
+{
+  "$schema": "../theme.schema.json",
+  "id": "overclock",
+  "name": "Overclock",
+  "description": "Toxic green and violet on carbon black, like an RGB gaming rig: for shooters, hacking and sci-fi games.",
+  "font": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
+  "dark": {"bg": "#07090a", "card": "#0f1315", "card2": "#161c1f", "line": "#243034", "fg": "#e7fbe9", "muted": "#86a08c", "a1": "#39ff6a", "a2": "#b07cff", "ink": "#07090a"},
+  "light": {"bg": "#f3f7f4", "card": "#ffffff", "card2": "#e5ede7", "line": "#cbdad0", "fg": "#0b1a10", "muted": "#4f6656", "a1": "#137a32", "a2": "#6a3fc4", "ink": "#ffffff"}
+}

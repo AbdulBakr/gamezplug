@@ -4,8 +4,8 @@ Open-source games that play inside ChatGPT and Claude, and in the browser.
 
 This repository is the **framework** every game is built on, the **community game directory** (every game lives in
 [`games/`](games/)) and the tools to build, check and serve a game, including as an MCP plug-in of its own. It is the
-single source of truth for the catalog: the website and the flagship plug-in read it from `main`, so a merged pull
-request is a published game.
+single source of truth for the catalog: [www.gamezplug.ai](https://www.gamezplug.ai) and the flagship plug-in read it
+from `main`, so a merged pull request is a published game, theme or layout, live within about fifteen minutes.
 
 | Game | Category | |
 | --- | --- | --- |
@@ -43,13 +43,16 @@ is the full contract.
 ```
 games/<id>/          one folder per game: game.json (metadata), game.js (the game), cover.svg (artwork), README.md
 templates/           starter games: arcade (catch things, every HUD component) and grid (a tile puzzle)
-framework/           the runtime, the kit, the themes and layouts, the card, the MCP server, the checks
+community/themes/    community colour themes, one <id>.json each (THEMES.md)
+community/layouts/   community layouts, one folder each: layout.json and layout.css (LAYOUTS.md)
+framework/           the runtime, the kit, the standard themes and layouts, the card, the MCP server, the checks
   runtime.js           runs a game in a page: loop, input, painting and the HUD components
   kit.js               pure helpers every game gets as ctx.kit (collisions, grids, timers, shapes)
-  themes/              colour themes (nightfall, arcade, grove), dark and light
+  themes/              the standard colour themes (nightfall, arcade, grove, synthwave, overclock), dark and light
+  runtime.css          the player's look and the standard layouts (stacked, side, compact, arena, handheld)
   card.js              builds the card that shows the directory and plays games in ChatGPT, Claude and the browser
   mcp.js               the MCP server: the directory plug-in and one plug-in per game
-  check.js             the checks every game passes before it is published
+  check.js             the checks every game, theme and layout passes before it is published
   game.schema.json     the fields of game.json (editors offer them as you type)
 catalog/featured.json the games the directory features (maintainers)
 plugins/<id>.json    standalone gaming plug-ins other developers host, listed in the directory
@@ -65,7 +68,8 @@ docs/                guides: artwork, standalone plug-ins, publishing
 
 ## Contributing
 
-Games, fixes, themes and plug-in listings are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem
+Games, themes, layouts, fixes and plug-in listings are welcome: [CONTRIBUTING.md](CONTRIBUTING.md),
+[THEMES.md](THEMES.md) and [LAYOUTS.md](LAYOUTS.md). Report a security problem
 privately: [SECURITY.md](SECURITY.md).
 
 ## License
