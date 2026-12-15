@@ -253,3 +253,38 @@ test("the card draws a theme's header and footer for the games that use it", () 
   assert.ok(html.includes('[data-theme="synthwave"] .th-header'));
   assert.ok(html.includes("prefers-reduced-motion"));
 });
+
+test("the 3D kit turns a scene into shapes: hidden faces dropped, the near plane clipped, far to near", async () => {
+  const vm = await import("node:vm");
+  const ctx = vm.createContext({});
+  vm.runInContext(kitJs, ctx);
+  const d3 = ctx.GamesKit.d3;
+  const cam = d3.camera({ x: 0, y: 2, z: -6, pitch: -0.2, width: 240, height: 320 });
+  // A box in front shows three faces at most; one behind the camera shows none.
+  const front = d3.render(cam, [d3.box(0, 0.5, 0, 1, 1, 1, "#c06030")]);
+  assert.ok(front.length >= 1 && front.length <= 3);
+  assert.ok(front.every((s) => s[0] === "poly" && s.length >= 8 && /^#[0-9a-f]{6}$/.test(s[1])));
+  assert.equal(d3.render(cam, [d3.box(0, 0.5, -9, 1, 1, 1, "#c06030")]).length, 0);
+  // A floor running under the camera is clipped, not dropped, and stays on sensible screen coordinates.
+  const floor = d3.render(cam, [d3.plane(0, 0, 0, 10, 40, "#305020")]);
+  assert.equal(floor.length, 1);
+  assert.ok(floor[0].slice(2).every((n) => Number.isFinite(n) && Math.abs(n) < 1e5));
+  // Painted from far to near: the near box comes last.
+  const two = d3.render(cam, [d3.box(0, 0.5, 0, 1, 1, 1, "#ff0000"), d3.box(0, 0.5, 20, 1, 1, 1, "#0000ff")]);
+  assert.ok(/^#[0-9a-f]{2}0000$/.test(two.at(-1)[1]));
+  // Fog fades far faces into the fog colour; theme colours pass through unshaded.
+  const fogged = d3.render(cam, [d3.box(0, 0.5, 90, 1, 1, 1, "#ff0000")], { fog: "#000000", fogStart: 10, fogEnd: 80 });
+  assert.ok(fogged.every((s) => s[1] === "#000000"));
+  assert.ok(d3.render(cam, [d3.box(0, 0.5, 0, 1, 1, 1, "a1")]).every((s) => s[1] === "a1"));
+  assert.deepEqual(d3.project(cam, 0, 0, -10), null);
+  // The same scene gives the same shapes: a 3D game stays replayable.
+  assert.deepEqual(d3.render(cam, [d3.sphere(1, 1, 4, 1, "#4080ff"), d3.ring(0, 2, 8, 1.5, 0.3, "#ffcc33")]), d3.render(cam, [d3.sphere(1, 1, 4, 1, "#4080ff"), d3.ring(0, 2, 8, 1.5, 0.3, "#ffcc33")]));
+});
+
+test("the 3D template makes a game that passes", async () => {
+  const fs = await import("node:fs");
+  const code = fs.readFileSync(resolve(root, "templates/3d/game.js"), "utf8");
+  assert.deepEqual(codeProblems(code), []);
+  assert.deepEqual(playProblems(code, kitJs).problems, []);
+  assert.deepEqual(svgProblems(fs.readFileSync(resolve(root, "templates/3d/cover.svg"), "utf8")), []);
+});
