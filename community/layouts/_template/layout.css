@@ -1,0 +1,17 @@
+/* Every selector starts with [data-layout="my-layout"]: change it to your folder's name everywhere.
+   The player is .g-player (a grid) holding, in order: .g-bar (back, .g-hud with the .g-stat scores, pause, restart),
+   .g-status, .g-progress-slot, .g-stage (the board) and .g-pad (the touch keys, .g-key-left ... .g-key-a).
+   Use the theme's colours: var(--bg), var(--card), var(--card2), var(--line), var(--fg), var(--muted), var(--a1),
+   var(--a2), var(--ink). @media and @supports are allowed; url(), images, fonts and position: fixed are not. */
+[data-layout="my-layout"] .g-stage {
+  order: 1;
+  border: 2px solid var(--a2);
+}
+[data-layout="my-layout"] .g-bar {
+  order: 2;
+}
+@media (min-width: 720px) {
+  [data-layout="my-layout"] .g-stat b {
+    font-size: 20px;
+  }
+}

@@ -4,10 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
-import { codeProblems, metaProblems, playProblems } from "../framework/check.js";
+import { LAYOUTS, codeProblems, layoutProblems, metaProblems, playProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { createServer } from "../framework/mcp.js";
-import { cardHtml } from "../framework/card.js";
+import { cardHtml, layoutCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -118,4 +118,54 @@ test("the card keeps contributed text as text", () => {
   const html = cardHtml({ ...b, games: [evil] }, {});
   assert.ok(!html.includes("</script><script>alert(1)"));
   assert.ok(html.includes("\\u003c/script>"));
+});
+
+const TOKENS = { bg: "#0b0d10", card: "#13161b", card2: "#1a1e25", line: "#262b34", fg: "#ece9e4", muted: "#8d939c", a1: "#ff6b3d", a2: "#7cc6ff", ink: "#0b0d10" };
+const LIGHT = { bg: "#f4f2ee", card: "#ffffff", card2: "#ebe8e2", line: "#d9d5cd", fg: "#17191d", muted: "#5f6670", a1: "#d9481b", a2: "#1f6fb2", ink: "#ffffff" };
+const theme = (over = {}) => ({ id: "ember", name: "Ember", description: "Warm embers on black for action games.", author: { name: "A Dev" }, version: "1.0.0", dark: TOKENS, light: LIGHT, ...over });
+
+test("a community theme needs credit, a version, its own id and readable text", () => {
+  assert.deepEqual(themeProblems(theme(), "ember.json", { contributed: true, builtIn: ["nightfall"] }), []);
+  assert.ok(themeProblems(theme({ author: undefined }), "ember.json", { contributed: true }).some((p) => p.includes("author.name")));
+  assert.ok(themeProblems(theme({ version: "1" }), "ember.json", { contributed: true }).some((p) => p.includes("version")));
+  assert.ok(themeProblems(theme({ id: "nightfall" }), "nightfall.json", { contributed: true, builtIn: ["nightfall"] }).some((p) => p.includes("built-in")));
+  assert.ok(themeProblems(theme(), "other.json", { contributed: true }).some((p) => p.includes("file's name")));
+  assert.ok(themeProblems(theme({ dark: { ...TOKENS, fg: "#222222" } }), "ember.json", { contributed: true }).some((p) => p.includes("contrast")));
+  assert.ok(themeProblems(theme({ dark: { ...TOKENS, bg: "red" } }), "ember.json", { contributed: true }).some((p) => p.includes("dark.bg")));
+  assert.ok(themeProblems(theme({ font: "x;}body{" }), "ember.json", { contributed: true }).some((p) => p.includes("font")));
+});
+
+const LAYOUT_META = JSON.stringify({ id: "wide", name: "Wide", description: "The HUD under a wide board.", author: { name: "A Dev", github: "adev" }, version: "1.0.0" });
+
+test("a layout's CSS stays inside its own players", () => {
+  const ok = '[data-layout="wide"] .g-stage { order: 1 }\n@media (min-width: 600px) { [data-layout="wide"] .g-bar, [data-layout="wide"] > .g-player { order: 2; } }';
+  assert.deepEqual(layoutProblems("wide", LAYOUT_META, ok), []);
+  const bad = (css) => layoutProblems("wide", LAYOUT_META, css);
+  assert.ok(bad(".g-stage { order: 1 }").some((p) => p.includes("must start with")));
+  assert.ok(bad('[data-layout="wide"] .a { background: url(https://example.com/x.png) }').some((p) => p.includes("url()")));
+  assert.ok(bad('@import "https://example.com/x.css";').length);
+  assert.ok(bad('[data-layout="wide"] .a { position: fixed }').some((p) => p.includes("fixed")));
+  assert.ok(bad('[data-layout="wide"] .a { color: red } </style><script>').some((p) => p.includes("<")));
+  assert.ok(bad('[data-layout="wide"] .a { color: red').some((p) => p.includes("not closed")));
+  assert.ok(bad('[data-layout="wide"] .a::after { content: "hi" }').length);
+  assert.ok(layoutProblems("stacked", LAYOUT_META.replace("wide", "stacked"), '[data-layout="stacked"] .a { order: 1 }').some((p) => p.includes("built-in")));
+  assert.ok(layoutProblems("wide", "{", '[data-layout="wide"] .a { order: 1 }').some((p) => p.includes("not valid JSON")));
+});
+
+test("games may pick a standard or a community layout, and the card carries only the CSS it uses", () => {
+  assert.deepEqual(LAYOUTS, ["stacked", "side", "compact", "arena", "handheld"]);
+  const meta = { id: "x", layout: "wide" };
+  assert.ok(metaProblems(meta, "x").some((p) => p.includes("layout must be one of")));
+  assert.ok(!metaProblems(meta, "x", ["nightfall"], [...LAYOUTS, "wide"]).some((p) => p.includes("layout")));
+  const layouts = [{ id: "wide", css: '[data-layout="wide"] .g-stage { order: 1 }' }, { id: "tall", css: '[data-layout="tall"] .g-stage { order: 2 }' }];
+  const css = layoutCss(layouts, [{ layout: "wide" }]);
+  assert.ok(css.includes('[data-layout="wide"]') && !css.includes("tall"));
+  assert.equal(layoutCss([{ id: "evil", css: "</style><script>alert(1)</script>" }]), "");
+});
+
+test("the repository's standard themes and layouts are in the bundle", () => {
+  const b = bundle(resolve(import.meta.dirname, ".."));
+  for (const id of ["nightfall", "arcade", "grove", "synthwave", "overclock"]) assert.ok(b.themes.some((t) => t.id === id && t.builtIn), id);
+  assert.deepEqual(b.layouts.filter((l) => l.builtIn).map((l) => l.id), LAYOUTS);
+  assert.deepEqual(b.problems, []);
 });

@@ -24,6 +24,8 @@ export const CATEGORIES = [
 ];
 const LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MPL-2.0", "ISC", "Unlicense", "CC0-1.0"];
 const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "origin"];
+/** The layouts that come with the framework (runtime.css). Contributed ones are in community/layouts/<id>/. */
+export const LAYOUTS = ["stacked", "side", "compact", "arena", "handheld"];
 export const SECRET = /(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
 
 // What game code may not do. A game is a pure function of its state and its input: no page, no network, no timers,
@@ -54,8 +56,8 @@ const codeOnly = (js) =>
 
 const text = (v, min, max) => typeof v === "string" && v.trim().length >= min && v.length <= max;
 
-/** The problems with game.json, given the folder's name and the known themes. */
-export function metaProblems(meta, folder, themes = ["nightfall"]) {
+/** The problems with game.json, given the folder's name and the known themes and layouts. */
+export function metaProblems(meta, folder, themes = ["nightfall"], layouts = LAYOUTS) {
   const out = [];
   const say = (m) => out.push("game.json: " + m);
   if (!meta || typeof meta !== "object" || Array.isArray(meta)) return ["game.json is not a JSON object."];
@@ -78,7 +80,7 @@ export function metaProblems(meta, folder, themes = ["nightfall"]) {
   if (!ins || !Array.isArray(ins.controls) || !ins.controls.length || ins.controls.length > 6 || ins.controls.some((c) => !c || !text(c.keys, 1, 40) || !text(c.does, 1, 80))) say("instructions.controls: 1 to 6 of { keys, does }.");
   if (ins?.tips !== undefined && (!Array.isArray(ins.tips) || ins.tips.length > 5 || ins.tips.some((t) => !text(t, 1, 160)))) say("instructions.tips: at most 5 lines of 160 characters.");
   if (meta.theme !== undefined && !themes.includes(meta.theme)) say(`theme must be one of ${themes.join(", ")}.`);
-  if (meta.layout !== undefined && !["stacked", "side", "compact"].includes(meta.layout)) say("layout must be stacked, side or compact.");
+  if (meta.layout !== undefined && !layouts.includes(meta.layout)) say(`layout must be one of ${layouts.join(", ")}.`);
   if (meta.minutes !== undefined && !(Number.isInteger(meta.minutes) && meta.minutes >= 1 && meta.minutes <= 60)) say("minutes must be a whole number from 1 to 60.");
   if (meta.players !== undefined && meta.players !== 1) say("players must be 1 (multiplayer is not supported yet).");
   if (meta.art !== undefined && (meta.art.cover !== undefined && meta.art.cover !== "cover.svg")) say('art.cover must be "cover.svg".');
@@ -176,11 +178,174 @@ return { problems: [], report: report };
 }
 
 /** Every problem with one game: { meta, code, cover } as read from its folder. */
-export function gameProblems({ folder, meta, code, cover, extra = [] }, kitJs, themes) {
-  const out = [...metaProblems(meta, folder, themes), ...codeProblems(code)];
+export function gameProblems({ folder, meta, code, cover, extra = [] }, kitJs, themes, layouts = LAYOUTS) {
+  const out = [...metaProblems(meta, folder, themes, layouts), ...codeProblems(code)];
   if (cover === undefined || cover === null) out.push("cover.svg is missing: every game needs artwork (16:9, see docs/artwork.md).");
   else out.push(...svgProblems(cover));
   for (const f of extra) out.push(`${f} is not part of a game folder (game.json, game.js, cover.svg, README.md).`);
   if (!out.length) out.push(...playProblems(code, kitJs).problems);
   return out;
+}
+
+// Themes and layouts. Built-in ones are in framework/; contributed ones in community/themes/<id>.json and
+// community/layouts/<id>/. The pull request check, the catalog build and the website (which reads main at request
+// time) all run these, so a contributed theme or layout that passes here is what players get.
+
+const ITEM_ID = /^[a-z][a-z0-9-]{1,31}$/;
+const TOKENS = ["bg", "card", "card2", "line", "fg", "muted", "a1", "a2", "ink"];
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** The contrast ratio of two #rrggbb colours (WCAG). */
+export function contrast(a, b) {
+  const lum = (h) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** Credit for a contributed theme or layout: { name, github?, url? }. */
+function authorProblems(author, say) {
+  if (!author || typeof author !== "object" || !text(author.name, 2, 60)) return say("author.name is required.");
+  for (const k of Object.keys(author)) if (!["name", "github", "url"].includes(k)) say(`author.${k} is not a field.`);
+  if (author.github !== undefined && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(author.github)) say("author.github must be a GitHub username.");
+  if (author.url !== undefined && !/^https:\/\/\S{4,200}$/.test(author.url)) say("author.url must be an https address.");
+}
+
+/**
+ * The problems with a theme, given its file's name (`<id>.json`) and whether it is contributed (then it needs an
+ * author and a version, and its id must not be a built-in one, `builtIn`). Colours are #rrggbb only, so a theme can
+ * put nothing else into the page's CSS; text must be readable on its background in dark and in light.
+ * @param {any} t
+ * @param {string} [file]
+ * @param {{ contributed?: boolean, builtIn?: string[] }} [opts]
+ * @returns {string[]}
+ */
+export function themeProblems(t, file, { contributed = false, builtIn = [] } = {}) {
+  const out = [];
+  const say = (m) => out.push(m);
+  if (!t || typeof t !== "object" || Array.isArray(t)) return ["not a JSON object."];
+  const keys = ["$schema", "id", "name", "description", "font", "dark", "light", ...(contributed ? ["author", "version"] : [])];
+  for (const k of Object.keys(t)) if (!keys.includes(k)) say(`"${k}" is not a field (framework/theme.schema.json lists them).`);
+  if (!ITEM_ID.test(t.id ?? "")) say("id must be 2 to 32 lowercase letters, digits and hyphens, starting with a letter.");
+  else if (file && `${t.id}.json` !== file) say("id must be the file's name.");
+  else if (contributed && builtIn.includes(t.id)) say(`id "${t.id}" is a built-in theme's.`);
+  if (!text(t.name, 2, 30)) say("name: 2 to 30 characters.");
+  if (t.description !== undefined && !text(t.description, 0, 200)) say("description: at most 200 characters.");
+  if (contributed && !text(t.description, 10, 200)) say("description: one sentence, 10 to 200 characters: the look and the games it suits.");
+  if (t.font !== undefined && (typeof t.font !== "string" || t.font.length > 120 || !/^[A-Za-z0-9 ,"'-]+$/.test(t.font))) say("font may hold only names, commas and quotes.");
+  for (const m of ["dark", "light"]) {
+    const c = t[m];
+    if (!c || typeof c !== "object") {
+      say(`${m} is required: the nine colours.`);
+      continue;
+    }
+    for (const k of Object.keys(c)) if (!TOKENS.includes(k)) say(`${m}.${k} is not a colour name.`);
+    const bad = TOKENS.filter((k) => !HEX.test(c[k] ?? ""));
+    for (const k of bad) say(`${m}.${k} must be a colour like #1a2b3c.`);
+    if (bad.length) continue;
+    if (contrast(c.fg, c.bg) < 4.5) say(`${m}: fg on bg must have a contrast of at least 4.5 (it is ${contrast(c.fg, c.bg).toFixed(2)}).`);
+    if (contrast(c.fg, c.card) < 4.5) say(`${m}: fg on card must have a contrast of at least 4.5 (it is ${contrast(c.fg, c.card).toFixed(2)}).`);
+    if (contrast(c.muted, c.bg) < 3) say(`${m}: muted on bg must have a contrast of at least 3 (it is ${contrast(c.muted, c.bg).toFixed(2)}).`);
+    if (contrast(c.ink, c.a1) < 3) say(`${m}: ink on a1 (button text) must have a contrast of at least 3 (it is ${contrast(c.ink, c.a1).toFixed(2)}).`);
+  }
+  if (contributed) {
+    authorProblems(t.author, say);
+    if (!/^\d+\.\d+\.\d+$/.test(t.version ?? "")) say("version must look like 1.0.0.");
+  }
+  const all = JSON.stringify(t);
+  if (SECRET.test(all)) say("looks like it holds a secret.");
+  if (/<[a-z!/]/i.test(all)) say("text must be plain: no HTML.");
+  return out;
+}
+
+export const LAYOUT_CSS_LIMIT = 12_000;
+// What layout CSS may not hold: no outside resources, no way out of the layout's own elements, no code.
+const CSS_FORBIDDEN = [
+  [/@import|@font-face|@namespace|@charset|@property|@layer|@container|@keyframes/i, "an at-rule other than @media and @supports"],
+  [/url\s*\(|image-set\s*\(|image\s*\(|-webkit-image-set/i, "url() or images (a layout loads nothing)"],
+  [/expression\s*\(|javascript:|behavior\s*:|-moz-binding/i, "code"],
+  [/</, "< (no tags)"],
+  [/\\/, "backslash escapes"],
+  [/position\s*:\s*(fixed|sticky)/i, "position: fixed or sticky (a layout stays inside the player)"],
+  [/content\s*:/i, "content (a layout adds no text)"],
+  [/(^|[^-\w])(html|body|:root)\b/i, "the page itself (html, body, :root)"],
+];
+
+/**
+ * The problems with a layout: its layout.json (text) and layout.css. Every rule's selectors must start with
+ * `[data-layout="<id>"]`, inside @media or @supports at most one level deep, so a layout changes only the player
+ * of the games that pick it.
+ * @param {string} id
+ * @param {string | null} metaText
+ * @param {string | null} css
+ * @param {{ builtIn?: string[] }} [opts]
+ * @returns {string[]}
+ */
+export function layoutProblems(id, metaText, css, { builtIn = LAYOUTS } = {}) {
+  const out = [];
+  const say = (m) => out.push(m);
+  if (!ITEM_ID.test(id ?? "")) return ["the folder's name must be 2 to 32 lowercase letters, digits and hyphens, starting with a letter."];
+  if (builtIn.includes(id)) say(`"${id}" is a built-in layout's id.`);
+  let meta = null;
+  try {
+    meta = JSON.parse(metaText ?? "");
+  } catch {
+    say("layout.json is not valid JSON.");
+  }
+  if (meta !== null) {
+    if (typeof meta !== "object" || Array.isArray(meta)) say("layout.json is not a JSON object.");
+    else {
+      for (const k of Object.keys(meta)) if (!["$schema", "id", "name", "description", "author", "version"].includes(k)) say(`layout.json: "${k}" is not a field.`);
+      if (meta.id !== id) say(`layout.json: id must be the folder's name, "${id}".`);
+      if (!text(meta.name, 2, 30)) say("layout.json: name: 2 to 30 characters.");
+      if (!text(meta.description, 10, 200)) say("layout.json: description: one sentence, 10 to 200 characters: how it arranges the player and the games it suits.");
+      authorProblems(meta.author, (m) => say("layout.json: " + m));
+      if (!/^\d+\.\d+\.\d+$/.test(meta.version ?? "")) say("layout.json: version must look like 1.0.0.");
+      const all = JSON.stringify(meta);
+      if (SECRET.test(all)) say("layout.json looks like it holds a secret.");
+      if (/<[a-z!/]/i.test(all)) say("layout.json: text must be plain: no HTML.");
+    }
+  }
+  if (typeof css !== "string" || !css.trim()) return [...out, "layout.css is missing."];
+  if (css.length > LAYOUT_CSS_LIMIT) say(`layout.css is ${css.length} characters; at most ${LAYOUT_CSS_LIMIT}.`);
+  if (SECRET.test(css)) say("layout.css looks like it holds a secret.");
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, " ");
+  if (/\/\*|\*\//.test(plain)) say("layout.css: a comment is not closed.");
+  if (/["']/.test(plain.replace(new RegExp(`\\[data-layout="${id}"\\]`, "g"), ""))) say("layout.css: quotes only in [data-layout=\"" + id + "\"].");
+  for (const [re, what] of CSS_FORBIDDEN) if (re.test(plain)) say(`layout.css uses ${what}, which a layout may not.`);
+  const scope = `[data-layout="${id}"]`;
+  const selectorOk = (sel) => sel.split(",").every((s) => s.trim().startsWith(scope) && !/[{}@;]/.test(s));
+  // Walk the blocks: a rule is `selectors { declarations }`; an at-rule is `@media|@supports ... { rules }`.
+  let depth = 0;
+  let head = "";
+  let atDepth = [];
+  for (const ch of plain) {
+    if (ch === "{") {
+      const h = head.trim();
+      head = "";
+      if (/^@(media|supports)\b/i.test(h)) {
+        if (depth > 0) say("layout.css: @media and @supports go at the top, not inside another block.");
+        atDepth.push(depth);
+      } else if (h.startsWith("@")) say(`layout.css: "${h.slice(0, 40)}" is not allowed.`);
+      else if (depth !== atDepth.length) say("layout.css: a rule inside a rule is not allowed.");
+      else if (!selectorOk(h)) say(`layout.css: every selector must start with ${scope} ("${h.slice(0, 60)}" does not).`);
+      depth++;
+    } else if (ch === "}") {
+      if (depth === 0) {
+        say("layout.css: a } has no {.");
+        break;
+      }
+      depth--;
+      if (atDepth.length && atDepth[atDepth.length - 1] === depth) atDepth.pop();
+      head = "";
+    } else if (ch === ";" && depth === atDepth.length) {
+      if (head.trim()) say(`layout.css: "${head.trim().slice(0, 40)}" is not a rule.`);
+      head = "";
+    } else if (depth === atDepth.length) head += ch;
+  }
+  if (depth !== 0) say("layout.css: a { is not closed.");
+  else if (head.trim()) say(`layout.css: "${head.trim().slice(0, 40)}" is not a rule.`);
+  return [...new Set(out)];
 }

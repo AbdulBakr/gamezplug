@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CATEGORIES, SECRET, gameProblems } from "./check.js";
+import { CATEGORIES, SECRET, gameProblems, layoutProblems, themeProblems } from "./check.js";
 import { svgDataUri } from "./svg.js";
 
 const GAME_FILES = new Set(["game.json", "game.js", "cover.svg", "README.md"]);
@@ -42,21 +42,94 @@ export function readFramework(root) {
   return { kitJs: f("kit.js"), runtimeJs: f("runtime.js"), runtimeCss: f("runtime.css"), cardJs: f("card-ui.js"), cardCss: f("card-ui.css") };
 }
 
-export function readThemes(root) {
+/** The built-in themes, framework/themes/<id>.json. A problem here is the framework's: it stops the build. */
+export function readBuiltInThemes(root) {
   const dir = join(root, "framework", "themes");
   return readdirSync(dir)
     .filter((n) => n.endsWith(".json"))
     .sort()
     .map((n) => {
       const t = parse(readFileSync(join(dir, n), "utf8"), `framework/themes/${n}`);
-      const hex = /^#[0-9a-fA-F]{6}$/;
-      const keys = ["bg", "card", "card2", "line", "fg", "muted", "a1", "a2", "ink"];
-      for (const m of ["dark", "light"]) for (const k of keys) if (!hex.test(t[m]?.[k] ?? "")) throw new Error(`framework/themes/${n}: ${m}.${k} must be a colour like #1a2b3c.`);
-      if (t.font !== undefined && !/^[A-Za-z0-9 ,"'-]+$/.test(t.font)) throw new Error(`framework/themes/${n}: font may hold only names, commas and quotes.`);
-      if (t.id + ".json" !== n) throw new Error(`framework/themes/${n}: id must be the file's name.`);
-      return { id: t.id, name: t.name, description: t.description ?? "", font: t.font, dark: t.dark, light: t.light };
+      const bad = themeProblems(t, n);
+      if (bad.length) throw new Error(`framework/themes/${n}: ${bad.join(" ")}`);
+      return { id: t.id, name: t.name, description: t.description ?? "", font: t.font, dark: t.dark, light: t.light, builtIn: true };
     });
 }
+
+/**
+ * The contributed themes, community/themes/<id>.json, given the built-in ones. One that fails its checks is left out
+ * and named in `problems`, so it never stops the others.
+ */
+export function readCommunityThemes(root, builtIn) {
+  const dir = join(root, "community", "themes");
+  const themes = [];
+  const problems = [];
+  if (!existsSync(dir)) return { themes, problems };
+  for (const n of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
+    const what = `community/themes/${n}`;
+    try {
+      const t = parse(readFileSync(join(dir, n), "utf8"), what);
+      const bad = themeProblems(t, n, { contributed: true, builtIn: builtIn.map((b) => b.id) });
+      if (bad.length) problems.push(...bad.map((b) => `${what}: ${b}`));
+      else themes.push(communityTheme(t));
+    } catch (e) {
+      problems.push(String(e.message));
+    }
+  }
+  return { themes, problems };
+}
+
+/** A contributed theme as the bundle holds it (only the fields the checks allow). */
+export const communityTheme = (t) => ({
+  id: t.id, name: t.name, description: t.description, font: t.font, dark: t.dark, light: t.light,
+  author: { name: t.author.name, ...(t.author.github ? { github: t.author.github } : {}), ...(t.author.url ? { url: t.author.url } : {}) },
+  version: t.version, builtIn: false,
+});
+
+/** Every theme: built-in first, then the contributed ones. Throws only when a built-in theme is broken. */
+export function readThemes(root) {
+  return readThemesWithProblems(root).themes;
+}
+export function readThemesWithProblems(root) {
+  const builtIn = readBuiltInThemes(root);
+  const c = readCommunityThemes(root, builtIn);
+  return { themes: [...builtIn, ...c.themes], problems: c.problems };
+}
+
+/** The built-in layouts, as the bundle lists them: their look is in runtime.css. */
+export const BUILT_IN_LAYOUTS = [ // the same ids as check.js LAYOUTS
+  { id: "stacked", name: "Stacked", description: "The HUD above the board and the touch pad below it. The default.", builtIn: true },
+  { id: "side", name: "Side", description: "The HUD and the touch pad beside the board on wide screens.", builtIn: true },
+  { id: "compact", name: "Compact", description: "A smaller HUD with its labels hidden, for small boards.", builtIn: true },
+  { id: "arena", name: "Arena", description: "The board first and as large as it fits, with a broadcast-style scoreboard under it. For action and high-score games.", builtIn: true },
+  { id: "handheld", name: "Handheld", description: "The board in a screen bezel over a controller: round direction keys and a big action button. For retro and arcade games.", builtIn: true },
+];
+
+/** The contributed layouts, community/layouts/<id>/ (layout.json and layout.css). Folders starting with _ are templates. */
+export function readLayouts(root) {
+  const dir = join(root, "community", "layouts");
+  const layouts = [...BUILT_IN_LAYOUTS];
+  const problems = [];
+  if (!existsSync(dir)) return { layouts, problems };
+  for (const id of readdirSync(dir).filter((n) => !n.startsWith("_") && statSync(join(dir, n)).isDirectory()).sort()) {
+    const what = `community/layouts/${id}`;
+    const extra = readdirSync(join(dir, id)).filter((n) => !["layout.json", "layout.css", "README.md"].includes(n));
+    const bad = [...layoutProblems(id, read(join(dir, id, "layout.json")), read(join(dir, id, "layout.css"))), ...extra.map((f) => `${f} is not part of a layout folder (layout.json, layout.css, README.md).`)];
+    if (bad.length) {
+      problems.push(...bad.map((b) => `${what}: ${b}`));
+      continue;
+    }
+    layouts.push(communityLayout(JSON.parse(read(join(dir, id, "layout.json"))), read(join(dir, id, "layout.css"))));
+  }
+  return { layouts, problems };
+}
+
+/** A contributed layout as the bundle holds it. */
+export const communityLayout = (m, css) => ({
+  id: m.id, name: m.name, description: m.description,
+  author: { name: m.author.name, ...(m.author.github ? { github: m.author.github } : {}), ...(m.author.url ? { url: m.author.url } : {}) },
+  version: m.version, builtIn: false, css: css.trim(),
+});
 
 /** One game folder, read: { folder, meta, code, cover, extra }. */
 export function readGame(root, id) {
@@ -114,15 +187,19 @@ export function pluginProblems(p, file) {
  */
 export function bundle(root, { today = new Date().toISOString().slice(0, 10) } = {}) {
   const framework = readFramework(root);
-  const themes = readThemes(root);
+  const th = readThemesWithProblems(root);
+  const themes = th.themes;
   const themeIds = themes.map((t) => t.id);
-  const problems = [];
+  const ly = readLayouts(root);
+  const layouts = ly.layouts;
+  const layoutIds = layouts.map((l) => l.id);
+  const problems = [...th.problems, ...ly.problems];
   const games = [];
   const dir = join(root, "games");
   const ids = existsSync(dir) ? readdirSync(dir).filter((n) => statSync(join(dir, n)).isDirectory()).sort() : [];
   for (const id of ids) {
     const g = readGame(root, id);
-    const bad = gameProblems(g, framework.kitJs, themeIds);
+    const bad = gameProblems(g, framework.kitJs, themeIds, layoutIds);
     if (bad.length) {
       problems.push(...bad.map((b) => `games/${id}: ${b}`));
       continue;
@@ -143,19 +220,21 @@ export function bundle(root, { today = new Date().toISOString().slice(0, 10) } =
   const pl = readPlugins(root);
   problems.push(...pl.problems);
   const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-  return { schema: 1, version, commit: commitOf(root), framework, themes, categories: CATEGORIES, games, featured, recent, plugins: pl.plugins, problems };
+  return { schema: 1, version, commit: commitOf(root), framework, themes, layouts, categories: CATEGORIES, games, featured, recent, plugins: pl.plugins, problems };
 }
 
 /** The public catalog: what catalog.json holds. No code and no artwork, so it stays small and readable. */
 export function publicCatalog(b) {
   return {
-    $comment: "Generated by `npm run catalog` from games/, catalog/featured.json and plugins/. Do not edit by hand.",
+    $comment: "Generated by `npm run catalog` from games/, community/, catalog/featured.json and plugins/. Do not edit by hand.",
     schema: b.schema,
     games: b.games.map((g) => ({
       id: g.id, name: g.name, summary: g.summary, category: g.category, tags: g.tags, author: g.author, version: g.version,
       license: g.license, theme: g.theme, layout: g.layout, minutes: g.minutes, added: g.added, updated: g.updated,
       files: { metadata: `games/${g.id}/game.json`, code: `games/${g.id}/game.js`, cover: `games/${g.id}/cover.svg` },
     })),
+    themes: b.themes.map((t) => ({ id: t.id, name: t.name, description: t.description, builtIn: t.builtIn, ...(t.builtIn ? {} : { author: t.author, version: t.version, file: `community/themes/${t.id}.json` }) })),
+    layouts: (b.layouts ?? []).map((l) => ({ id: l.id, name: l.name, description: l.description, builtIn: l.builtIn, ...(l.builtIn ? {} : { author: l.author, version: l.version, files: `community/layouts/${l.id}/` }) })),
     featured: b.featured,
     categories: b.categories,
     plugins: b.plugins,

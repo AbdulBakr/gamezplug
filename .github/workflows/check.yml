@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: A contribution changes one game or one plug-in listing
+      - name: A contribution changes one game, theme, layout or plug-in listing
         env:
           BASE: origin/${{ github.base_ref }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
@@ -31,14 +31,14 @@ jobs:
           case "$ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) echo "A maintainer's pull request."; exit 0;; esac
           permission=$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || echo none)
           case "$permission" in admin|maintain|write) echo "A maintainer's pull request ($permission)."; exit 0;; esac
-          other=$(echo "$changed" | grep -vE '^(games/[a-z][a-z0-9-]{1,39}/(game\.json|game\.js|cover\.svg|README\.md)|plugins/[a-z][a-z0-9-]{1,39}\.json)$' || true)
+          other=$(echo "$changed" | grep -vE '^(games/[a-z][a-z0-9-]{1,39}/(game\.json|game\.js|cover\.svg|README\.md)|plugins/[a-z][a-z0-9-]{1,39}\.json|community/themes/[a-z][a-z0-9-]{1,31}\.json|community/layouts/[a-z][a-z0-9-]{1,31}/(layout\.json|layout\.css|README\.md))$' || true)
           if [ -n "$other" ]; then
-            echo "::error::A community pull request adds or changes one game (games/<id>/game.json, game.js, cover.svg, README.md) or one plug-in listing (plugins/<id>.json). These files are outside that:"
+            echo "::error::A community pull request adds or changes one game (games/<id>/game.json, game.js, cover.svg, README.md), one theme (community/themes/<id>.json), one layout (community/layouts/<id>/layout.json, layout.css, README.md) or one plug-in listing (plugins/<id>.json). These files are outside that:"
             echo "$other"
             exit 1
           fi
-          folders=$(echo "$changed" | grep -E '^games/' | cut -d/ -f2 | sort -u | wc -l)
-          if [ "$folders" -gt 1 ]; then echo "::error::One game per pull request, please."; exit 1; fi
+          things=$(echo "$changed" | sed -nE 's#^(games/[^/]+)/.*#\1#p; s#^(community/layouts/[^/]+)/.*#\1#p; s#^(community/themes/[^/]+)$#\1#p; s#^(plugins/[^/]+)$#\1#p' | sort -u | wc -l)
+          if [ "$things" -gt 1 ]; then echo "::error::One game, theme, layout or listing per pull request, please."; exit 1; fi
           if git diff --name-only --diff-filter=D "$BASE...HEAD" | grep -q .; then echo "::error::A community pull request does not delete files. Ask a maintainer to remove a game."; exit 1; fi
       - name: No secrets and no large files
         env:
@@ -66,7 +66,7 @@ jobs:
           node-version: 22
       - name: Framework tests
         run: npm test
-      - name: Check every game and listing the pull request adds or changes
+      - name: Check every game, theme, layout and listing the pull request adds or changes
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
@@ -76,6 +76,10 @@ jobs:
           dirs=$(echo "$changed" | grep -E '^games/[^/]+/' | cut -d/ -f1-2 | sort -u)
           fail=0
           for d in $dirs; do [ -d "$d" ] && { node scripts/check.js "$d" || fail=1; }; done
+          for t in $(echo "$changed" | grep -E '^community/themes/[^/]+\.json$'); do node scripts/check.js "$t" || fail=1; done
+          for l in $(echo "$changed" | grep -E '^community/layouts/[^/]+/' | cut -d/ -f1-3 | sort -u); do node scripts/check.js "$l" || fail=1; done
+          # A theme or layout a game may use: every game is checked again against the new list.
+          if echo "$changed" | grep -q '^community/'; then node scripts/check.js --all || fail=1; fi
           if echo "$changed" | grep -q '^plugins/'; then node scripts/check.js --all || fail=1; fi
           exit $fail
       - name: The catalog builds

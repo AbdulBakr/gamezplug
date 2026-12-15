@@ -46,8 +46,8 @@
         "tips": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 160 } }
       }
     },
-    "theme": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$", "description": "A theme in framework/themes/. Default: nightfall." },
-    "layout": { "enum": ["stacked", "side", "compact"], "description": "How the board, HUD and pad are arranged. Default: stacked." },
+    "theme": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$", "examples": ["nightfall", "arcade", "grove", "synthwave", "overclock"], "description": "A standard theme (framework/themes/) or a community theme's id (community/themes/). Default: nightfall." },
+    "layout": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,31}$", "examples": ["stacked", "side", "compact", "arena", "handheld"], "description": "How the board, HUD and pad are arranged: a standard layout (stacked, side, compact, arena, handheld) or a community layout's id (community/layouts/). Default: stacked." },
     "players": { "type": "integer", "minimum": 1, "maximum": 1 },
     "minutes": { "type": "integer", "minimum": 1, "maximum": 60, "description": "About how long one game takes." },
     "art": {
