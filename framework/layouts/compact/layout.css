@@ -1,0 +1,25 @@
+.lay-compact {
+  display: grid;
+  gap: 6px;
+}
+.lay-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.lay-compact-bar [data-slot="hud"] {
+  flex: 1;
+  min-width: 0;
+}
+.lay-compact .g-stat span {
+  display: none;
+}
+.lay-compact .g-hud {
+  gap: 10px;
+}
+.lay-compact-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

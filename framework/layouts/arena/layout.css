@@ -1,0 +1,55 @@
+.lay-arena {
+  --g-max-h: 640px;
+  display: grid;
+  gap: 10px;
+}
+.lay-arena-screen {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 70%, var(--bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--a1) 30%, transparent), 0 14px 40px -20px var(--a1);
+}
+.lay-arena-tag {
+  position: absolute;
+  top: -10px;
+  left: 16px;
+  z-index: 1;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--a1);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lay-arena-board {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--a1);
+  border-radius: 8px;
+  background: var(--card);
+}
+.lay-arena-board [data-slot="hud"] {
+  flex: 1;
+  min-width: 0;
+}
+.lay-arena .g-hud {
+  gap: 22px;
+}
+.lay-arena .g-stat b {
+  font-size: 20px;
+}
+.lay-arena-under {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}

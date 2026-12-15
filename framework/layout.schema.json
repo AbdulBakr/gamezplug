@@ -1,14 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Game layout",
-  "description": "A community layout: community/layouts/<id>/layout.json, next to layout.css.",
+  "description": "layout.json of a layout package: framework/layouts/<id>/ (standard) or community/layouts/<id>/ (contributed, with author and version), next to layout.js and layout.css.",
   "type": "object",
   "required": [
     "id",
     "name",
-    "description",
-    "author",
-    "version"
+    "description"
   ],
   "additionalProperties": false,
   "properties": {
@@ -28,7 +26,13 @@
     "description": {
       "type": "string",
       "minLength": 10,
-      "maxLength": 200
+      "maxLength": 240,
+      "description": "How it arranges the play screen."
+    },
+    "suits": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "The games it suits."
     },
     "author": {
       "type": "object",

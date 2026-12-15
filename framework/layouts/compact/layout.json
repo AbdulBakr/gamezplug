@@ -1,0 +1,7 @@
+{
+  "$schema": "../../layout.schema.json",
+  "id": "compact",
+  "name": "Compact",
+  "description": "A single slim strip with the name, the scores without labels and the buttons, so the board gets the room. For small boards.",
+  "suits": "Small boards, quick games"
+}

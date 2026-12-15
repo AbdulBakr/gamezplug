@@ -1,0 +1,7 @@
+{
+  "$schema": "../../layout.schema.json",
+  "id": "handheld",
+  "name": "Handheld",
+  "description": "The board on the screen of a handheld console, the scores on a strip under it, round direction keys and a big action button, and pause and restart as start and select.",
+  "suits": "Retro, arcade and platform games"
+}
