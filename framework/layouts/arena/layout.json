@@ -1,0 +1,7 @@
+{
+  "$schema": "../../layout.schema.json",
+  "id": "arena",
+  "name": "Arena",
+  "description": "The board first and as large as it fits, in a lit screen frame, with a broadcast-style scoreboard and the buttons under it.",
+  "suits": "Action and high-score games"
+}

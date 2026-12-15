@@ -7,7 +7,7 @@
 //   npm run dev -- --game my-game                only that game (a standalone plug-in of your own)
 //
 //   GET  /                the directory, as the card shows it
-//   GET  /play/<id>       one game
+//   GET  /play/<id>       one game (?theme=<id>&layout=<id> to try a theme or layout on it, ?view=play to start on the board)
 //   POST /mcp             the directory plug-in (every game)
 //   POST /plugin/<id>     one game as a plug-in of its own
 //   GET  /health          ok
@@ -47,9 +47,14 @@ http(async (req, res) => {
     if (req.method === "GET" && (url.pathname === "/" || url.pathname.startsWith("/play/"))) {
       const b = load();
       const id = url.pathname.startsWith("/play/") ? url.pathname.slice(6) : only;
-      const g = id ? b.games.find((x) => x.id === id) : null;
-      if (id && !g) return send(res, 404, "No such game (or it fails its checks: see the terminal).", "text/plain");
-      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view: "detail", game: g.id } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme });
+      const found = id ? b.games.find((x) => x.id === id) : null;
+      if (id && !found) return send(res, 404, "No such game (or it fails its checks: see the terminal).", "text/plain");
+      // ?theme=<id> and ?layout=<id> show the game in another theme or layout, to try one you are making.
+      const theme = url.searchParams.get("theme");
+      const layout = url.searchParams.get("layout");
+      const g = found && { ...found, ...(theme && b.themes.some((t) => t.id === theme) ? { theme } : {}), ...(layout && b.layouts.some((l) => l.id === layout) ? { layout } : {}) };
+      const view = url.searchParams.get("view") === "play" ? "play" : "detail";
+      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme });
       return send(res, 200, html, "text/html; charset=utf-8");
     }
     if (req.method === "POST" && (url.pathname === "/mcp" || url.pathname.startsWith("/plugin/"))) {

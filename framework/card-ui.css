@@ -376,3 +376,21 @@ h3 {
     animation: none !important;
   }
 }
+
+/* The play screen is a layout (framework/layouts/, community/layouts/): the player's parts sit in its slots. */
+:where(.lay) {
+  --game-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--fg);
+  font: 500 13px/1.4 var(--game-font);
+}
+.lay [hidden] {
+  display: none !important;
+}
+.lay [data-slot="buttons"] {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.lay [data-slot="stage"] .g-stage {
+  margin: 0 auto;
+}

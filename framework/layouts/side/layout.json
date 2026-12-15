@@ -1,0 +1,7 @@
+{
+  "$schema": "../../layout.schema.json",
+  "id": "side",
+  "name": "Side",
+  "description": "The board on the left and a panel beside it with the scores, the buttons, how to play and the touch keys. Stacks on a phone.",
+  "suits": "Tall boards, puzzles"
+}

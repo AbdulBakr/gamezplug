@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CATEGORIES, SECRET, checkCommunityTheme, gameProblems, layoutProblems, themeLook, themeProblems } from "./check.js";
+import { CATEGORIES, LAYOUTS, LAYOUT_FILES, SECRET, checkCommunityTheme, gameProblems, layoutPackage, layoutProblems, themeLook, themeProblems } from "./check.js";
 import { svgDataUri } from "./svg.js";
 
 const GAME_FILES = new Set(["game.json", "game.js", "cover.svg", "README.md"]);
@@ -97,40 +97,34 @@ export function readThemesWithProblems(root) {
   return { themes: [...builtIn, ...c.themes], problems: c.problems };
 }
 
-/** The built-in layouts, as the bundle lists them: their look is in runtime.css. */
-export const BUILT_IN_LAYOUTS = [ // the same ids as check.js LAYOUTS
-  { id: "stacked", name: "Stacked", description: "The HUD above the board and the touch pad below it. The default.", builtIn: true },
-  { id: "side", name: "Side", description: "The HUD and the touch pad beside the board on wide screens.", builtIn: true },
-  { id: "compact", name: "Compact", description: "A smaller HUD with its labels hidden, for small boards.", builtIn: true },
-  { id: "arena", name: "Arena", description: "The board first and as large as it fits, with a broadcast-style scoreboard under it. For action and high-score games.", builtIn: true },
-  { id: "handheld", name: "Handheld", description: "The board in a screen bezel over a controller: round direction keys and a big action button. For retro and arcade games.", builtIn: true },
-];
-
-/** The contributed layouts, community/layouts/<id>/ (layout.json and layout.css). Folders starting with _ are templates. */
+/**
+ * Every layout: the standard ones in framework/layouts/<id>/ (a problem there stops the build), then the contributed
+ * ones in community/layouts/<id>/ (one that fails is left out and named in `problems`). Folders starting with _ are
+ * templates. Each is { id, name, description, suits, builtIn, author?, version?, css, js }.
+ */
 export function readLayouts(root) {
-  const dir = join(root, "community", "layouts");
-  const layouts = [...BUILT_IN_LAYOUTS];
+  const layouts = [];
   const problems = [];
-  if (!existsSync(dir)) return { layouts, problems };
-  for (const id of readdirSync(dir).filter((n) => !n.startsWith("_") && statSync(join(dir, n)).isDirectory()).sort()) {
-    const what = `community/layouts/${id}`;
-    const extra = readdirSync(join(dir, id)).filter((n) => !["layout.json", "layout.css", "README.md"].includes(n));
-    const bad = [...layoutProblems(id, read(join(dir, id, "layout.json")), read(join(dir, id, "layout.css"))), ...extra.map((f) => `${f} is not part of a layout folder (layout.json, layout.css, README.md).`)];
-    if (bad.length) {
-      problems.push(...bad.map((b) => `${what}: ${b}`));
-      continue;
+  for (const [base, contributed] of [[join(root, "framework", "layouts"), false], [join(root, "community", "layouts"), true]]) {
+    if (!existsSync(base)) continue;
+    for (const id of readdirSync(base).filter((n) => !n.startsWith("_") && statSync(join(base, n)).isDirectory()).sort()) {
+      const what = `${contributed ? "community" : "framework"}/layouts/${id}`;
+      const f = (n) => read(join(base, id, n));
+      const extra = readdirSync(join(base, id)).filter((n) => !LAYOUT_FILES.includes(n));
+      const bad = [...layoutProblems(id, f("layout.json"), f("layout.css"), f("layout.js"), { contributed, builtIn: LAYOUTS }), ...extra.map((x) => `${x} is not part of a layout folder (${LAYOUT_FILES.join(", ")}).`)];
+      if (bad.length) {
+        if (!contributed) throw new Error(`${what}: ${bad.join(" ")}`);
+        problems.push(...bad.map((x) => `${what}: ${x}`));
+        continue;
+      }
+      layouts.push(layoutPackage(JSON.parse(f("layout.json")), f("layout.css"), f("layout.js"), !contributed));
     }
-    layouts.push(communityLayout(JSON.parse(read(join(dir, id, "layout.json"))), read(join(dir, id, "layout.css"))));
   }
+  // The standard layouts first, in their own order.
+  const rank = (l) => (l.builtIn ? LAYOUTS.indexOf(l.id) : LAYOUTS.length);
+  layouts.sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
   return { layouts, problems };
 }
-
-/** A contributed layout as the bundle holds it. */
-export const communityLayout = (m, css) => ({
-  id: m.id, name: m.name, description: m.description,
-  author: { name: m.author.name, ...(m.author.github ? { github: m.author.github } : {}), ...(m.author.url ? { url: m.author.url } : {}) },
-  version: m.version, builtIn: false, css: css.trim(),
-});
 
 /** One game folder, read: { folder, meta, code, cover, extra }. */
 export function readGame(root, id) {

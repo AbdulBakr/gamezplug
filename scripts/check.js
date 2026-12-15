@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { readFramework, readGame, readLayouts, readPlugins, readThemesWithProblems } from "../framework/catalog.js";
-import { gameProblems, playProblems } from "../framework/check.js";
+import { gameProblems, layoutRenderProblems, playProblems } from "../framework/check.js";
 
 const root = resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -24,6 +24,13 @@ try {
   process.exit(1);
 }
 const ly = readLayouts(root);
+// render(ctx) is run here, in a sandbox, with a sample game (the website only checks it without running it).
+for (const l of [...ly.layouts]) {
+  const bad = layoutRenderProblems(l.js);
+  if (!bad.length) continue;
+  ly.problems.push(...bad.map((b) => `${l.builtIn ? "framework" : "community"}/layouts/${l.id}: ${b}`));
+  ly.layouts = ly.layouts.filter((x) => x !== l);
+}
 const themeIds = th.themes.map((t) => t.id);
 const layoutIds = ly.layouts.map((l) => l.id);
 const named = args.filter((a) => !a.startsWith("--")).map((a) => a.replace(/\/+$/, ""));

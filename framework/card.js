@@ -118,15 +118,25 @@ export function themeParts(themes, games) {
 }
 
 /**
- * The CSS of the contributed layouts the card's games use (built-in layouts are in runtime.css). Each passed
- * layoutProblems in check.js: every selector starts with [data-layout="<id>"], and it holds no url(), no code and no
- * "<", so it can only rearrange the player of the games that pick it.
+ * The CSS of the layouts the card's games use (every layout passed layoutProblems in check.js: its selectors start
+ * with .lay-<id>, it loads nothing and holds no "<").
  */
 export function layoutCss(layouts = [], games = null) {
   const used = games ? new Set(games.map((g) => g.layout)) : null;
   return layouts
-    .filter((l) => l.css && ID.test(l.id) && (!used || used.has(l.id)) && !/</.test(l.css))
+    .filter((l) => typeof l.css === "string" && /^[a-z][a-z0-9-]{1,31}$/.test(l.id) && (!used || used.has(l.id)))
+    .map((l) => ({ id: l.id, css: l.css.replace(/\/\*[\s\S]*?\*\//g, "").trim() }))
+    .filter((l) => l.css && !/<|\/\*/.test(l.css))
     .map((l) => `/* layout: ${l.id} */\n${l.css}`)
+    .join("\n");
+}
+
+/** The render functions of the layouts the card's games use, each in its own strict function, like games. */
+export function layoutJs(layouts = [], games = null) {
+  const used = games ? new Set(games.map((g) => g.layout)) : null;
+  return layouts
+    .filter((l) => l.js && /^[a-z][a-z0-9-]{1,31}$/.test(l.id) && (!used || used.has(l.id)) && !/<\/script/i.test(l.js))
+    .map((l) => `LAYOUTS[${json(l.id)}] = (function () {\n"use strict";\n${l.js}\nreturn render;\n})();`)
     .join("\n");
 }
 
@@ -186,7 +196,9 @@ ${f.runtimeJs}
 <script>
 var CARD = ${json(data)};
 var GAMES = {};
+var LAYOUTS = {};
 ${code}
+${layoutJs(bundle.layouts, games)}
 </script>
 <script>
 ${f.cardJs}

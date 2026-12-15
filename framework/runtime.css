@@ -1,8 +1,7 @@
 /* The game runtime's look: the board, the HUD components, the touch pad and the overlay. Every colour is a theme
    token (framework/themes/*.json), set on a parent as --bg, --card, --card2, --line, --fg, --muted, --a1, --a2,
-   --ink. Layouts: data-layout="stacked" (default), "side" (HUD and pad beside the board on wide screens),
-   "compact" (a smaller HUD for small boards), "arena" (a big board with a scoreboard under it) and "handheld" (the
-   board in a bezel over a big controller pad). Contributed layouts are in community/layouts/<id>/layout.css. */
+   --ink. How the parts are arranged on the play screen is a layout's: framework/layouts/<id>/ and
+   community/layouts/<id>/ (render(ctx) places them, layout.css styles them). */
 .g-player {
   --game-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   display: grid;
@@ -207,109 +206,6 @@
 }
 .g-note {
   color: var(--muted);
-}
-/* Layout: side. The HUD and the pad move beside the board when there is room. */
-@media (min-width: 720px) {
-  [data-layout="side"] .g-player {
-    grid-template-columns: minmax(0, 1fr) 200px;
-    grid-template-areas: "stage bar" "stage status" "stage progress" "stage pad";
-    align-content: start;
-  }
-  [data-layout="side"] .g-stage {
-    grid-area: stage;
-  }
-  [data-layout="side"] .g-bar {
-    grid-area: bar;
-    flex-wrap: wrap;
-  }
-  [data-layout="side"] .g-hud {
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    order: 3;
-  }
-}
-/* Layout: compact. */
-[data-layout="compact"] .g-stat span {
-  display: none;
-}
-[data-layout="compact"] .g-hud {
-  gap: 10px;
-}
-/* Layout: arena. The board first and as large as it fits, the score under it like a broadcast scoreboard. */
-[data-layout="arena"] .g-player {
-  --g-max-h: 640px;
-}
-[data-layout="arena"] .g-stage {
-  order: 1;
-  border: 1px solid var(--line);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--a1) 35%, transparent), 0 10px 40px -18px var(--a1);
-}
-[data-layout="arena"] .g-progress-slot {
-  order: 2;
-}
-[data-layout="arena"] .g-bar {
-  order: 3;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--a1);
-  border-radius: 6px;
-  background: var(--card);
-}
-[data-layout="arena"] .g-hud {
-  gap: 22px;
-}
-[data-layout="arena"] .g-stat b {
-  font-size: 20px;
-  letter-spacing: 0.02em;
-}
-[data-layout="arena"] .g-status {
-  order: 4;
-  text-align: center;
-}
-[data-layout="arena"] .g-pad {
-  order: 5;
-}
-/* Layout: handheld. The board in a screen bezel, over a controller: round direction keys and a big action button. */
-[data-layout="handheld"] .g-player {
-  max-width: 520px;
-  margin: 0 auto;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 18px 18px 36px 18px;
-  background: var(--card2);
-}
-[data-layout="handheld"] .g-stage {
-  border: 8px solid var(--card);
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-[data-layout="handheld"] .g-status {
-  text-align: center;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 11px;
-}
-[data-layout="handheld"] .g-pad {
-  display: grid;
-  grid-auto-flow: column;
-  gap: 10px;
-  padding-top: 6px;
-}
-[data-layout="handheld"] .g-key {
-  height: 54px;
-  border-radius: 50%;
-  aspect-ratio: 1;
-  justify-self: center;
-  background: var(--card);
-}
-[data-layout="handheld"] .g-key-a {
-  width: auto;
-  aspect-ratio: auto;
-  min-width: 72px;
-  border-radius: 28px;
-  border-color: var(--a1);
-  background: var(--a1);
-  color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .g-progress i,

@@ -1,0 +1,20 @@
+.lay-stacked {
+  display: grid;
+  gap: 8px;
+}
+.lay-stacked-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lay-stacked-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.lay-stacked-bar [data-slot="hud"] {
+  flex: 1;
+  min-width: 0;
+}
