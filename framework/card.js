@@ -251,12 +251,59 @@ export function hasBot(code) {
   return entries.split(",").some((e) => /^\s*bot\s*(:|$)/.test(e));
 }
 
+/** A short stable hash (FNV-1a), for an address that changes with what it holds. */
+export function hash(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+const PICTURE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * One game as the script the card runs: its code in its own strict function, then its data.txt and pictures as data
+ * beside it (a picture is a data: address the checker built). It is written into the card, or served on its own at the
+ * address a directory card loads it from when the player opens the game (opts.gamesUrl in cardHtml).
+ */
+export function gameJs(g) {
+  if (!ID.test(g.id)) return "";
+  const pics = Object.fromEntries(Object.entries(g.images ?? {}).filter(([n, v]) => /^[a-z0-9-]{1,32}$/.test(n) && PICTURE.test(v)));
+  return (
+    `GAMES[${json(g.id)}] = (function () {\n"use strict";\n${g.code}\nreturn game;\n})();\n` +
+    (typeof g.data === "string" && g.data ? `GAME_DATA[${json(g.id)}] = ${json(g.data)};\n` : "") +
+    (Object.keys(pics).length ? `GAME_IMAGES[${json(g.id)}] = ${json(pics)};\n` : "")
+  );
+}
+/** What a game's address carries as ?v=, so that a changed game is a new address and the old one can be kept for good. */
+export const gameVersion = (g) => hash(gameJs(g));
+
+/**
+ * Where a card loads its games from, from the server's option `gamesUrl`: an http(s) address with no query, under which
+ * <id>.js answers with gameJs. Null without, and the card then carries every game itself.
+ */
+export function gamesTarget(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol) || u.search || u.hash || u.username || u.password) return null;
+  return u.href.replace(/\/+$/, "");
+}
+
 /** The catalog as the card reads it: no code, covers as data: addresses. */
 export function cardData(bundle, opts = {}) {
+  const load = gamesTarget(opts.gamesUrl);
   const games = (opts.games ?? bundle.games).map((g) => ({
     id: g.id, name: g.name, summary: g.summary, description: g.description, category: g.category, tags: g.tags,
     author: { name: g.author.name }, version: g.version, instructions: g.instructions, theme: g.theme, layout: g.layout,
     minutes: g.minutes, cover: g.cover, alt: g.art?.alt ?? `${g.name} cover art`,
+    // The version of the game to load, when the card does not carry it.
+    ...(load ? { v: gameVersion(g) } : {}),
     // A game with a bot gets "Watch a demo" beside Play.
     ...(hasBot(g.code) ? { demo: true } : {}),
     // A game that talks with the assistant: the questions it may ask (game.json chat).
@@ -277,6 +324,7 @@ export function cardData(bundle, opts = {}) {
     plugins: opts.single ? [] : (opts.plugins ?? []),
     themes: themeParts(bundle.themes ?? [], games),
     start: opts.start ?? null,
+    load,
     crash: crashTarget(opts.crash, bundle.commit),
   };
 }
@@ -302,20 +350,14 @@ export function crashTarget(crash, commit) {
  * The card's HTML. Options: games (a subset of the bundle's, for a standalone plug-in), single (one game, no
  * directory), host ("chat" or "web"), mode (the web's light or dark), start ({ view, game }), siteName, siteUrl, plugins,
  * crash ({ url, test }: where the card reports its own errors; see crashTarget).
+ * gamesUrl (see gamesTarget): the card then holds no game, and loads each one from there when the player opens it.
  * brand and brandImages ({ name: data: address }): whose game it is, handed to the player as ctx.brand (framework/README.md).
  */
 export function cardHtml(bundle, opts = {}) {
   const data = cardData(bundle, opts);
   const games = (opts.games ?? bundle.games).filter((g) => ID.test(g.id));
-  const code = games.map((g) => `GAMES[${json(g.id)}] = (function () {\n"use strict";\n${g.code}\nreturn game;\n})();`).join("\n");
-  // A game's data.txt and pictures, as data beside its code (a picture is a data: address the checker built).
-  const PICTURE = /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
-  const assets = games
-    .map((g) => {
-      const pics = Object.fromEntries(Object.entries(g.images ?? {}).filter(([n, v]) => /^[a-z0-9-]{1,32}$/.test(n) && PICTURE.test(v)));
-      return (typeof g.data === "string" && g.data ? `GAME_DATA[${json(g.id)}] = ${json(g.data)};\n` : "") + (Object.keys(pics).length ? `GAME_IMAGES[${json(g.id)}] = ${json(pics)};\n` : "");
-    })
-    .join("");
+  // The games themselves, unless the card loads each one when it is opened.
+  const code = data.load ? "" : games.map(gameJs).join("");
   // Whose game it is: plain data beside the code, and the host's pictures as data: addresses like the game's own.
   const brandJs = opts.brand && typeof opts.brand === "object" ? `var GAME_BRAND = ${json(opts.brand)};\n` : "";
   const brandPics = Object.fromEntries(Object.entries(opts.brandImages ?? {}).filter(([n, v]) => /^[a-z0-9-]{1,32}$/.test(n) && PICTURE.test(v)));
@@ -349,7 +391,6 @@ var GAME_IMAGES = {};
 ${brandJs}var GAME_BRAND_IMAGES = ${json(brandPics)};
 var LAYOUTS = {};
 ${code}
-${assets}
 ${layoutJs(bundle.layouts, games)}
 </script>
 <script>
