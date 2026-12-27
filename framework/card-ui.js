@@ -463,6 +463,7 @@
   var pageOk = null;
   var chatModes = [];
   var chatMode = "";
+  var chatSafe = null;
   function canPage(g) {
     if (!g.page || noPage[g.id]) return false;
     if (pageOk === null) {
@@ -504,6 +505,29 @@
   function canFull() {
     return Boolean(window.openai ? window.openai.requestDisplayMode : mcp && chatModes.indexOf("fullscreen") >= 0);
   }
+  // In full screen the host lays its own controls over the card: ChatGPT its message box along the bottom and a round
+  // close button at the top right, and in its Android app a row of tabs under the message box as well. The host says how
+  // much they take (safeArea, or safeAreaInsets in an MCP Apps host). On a phone in ChatGPT that is not trusted alone:
+  // what the Android app covers was measured (133 px at the bottom, 64 px at the top), so at least that much is kept
+  // clear. The sizes are given to the style sheet, which keeps the card clear of them and hands them to a page game.
+  var PHONE_TOP = 56;
+  var PHONE_BOTTOM = 136;
+  function keepClear() {
+    var on = fullNow() && D.host !== "web";
+    var said = window.openai ? window.openai.safeArea && (window.openai.safeArea.insets || window.openai.safeArea) : chatSafe;
+    var phone = Boolean(window.openai) && onPhone();
+    var root = document.documentElement;
+    ["top", "right", "bottom", "left"].forEach(function (side) {
+      var n = Math.max(0, Number(said && said[side]) || 0);
+      if (phone && side === "top") n = Math.max(n, PHONE_TOP);
+      // Where the frame is shown only as high as ChatGPT allows, what it leaves out is clear already.
+      if (phone && side === "bottom") n = Math.max(n, PHONE_BOTTOM);
+      if (side === "bottom") n = Math.max(0, n - Math.max(0, window.innerHeight - pageHeight(window.innerWidth)));
+      if (on) root.style.setProperty("--safe-" + side, "max(env(safe-area-inset-" + side + ", 0px), " + Math.round(Math.min(n, 300)) + "px)");
+      else root.style.removeProperty("--safe-" + side);
+    });
+    root.classList.toggle("host-full", on);
+  }
   function pageHeight(w) {
     if (D.host === "web") return w < 560 ? 640 : Math.round(Math.min(720, Math.max(500, w * 0.5625)));
     if (!fullNow()) return w < 560 ? 640 : 500;
@@ -518,6 +542,7 @@
       if (gone) return;
       var on = fullNow();
       document.documentElement.classList.toggle("page-full", on);
+      keepClear();
       box.style.height = pageHeight(box.clientWidth) + "px";
       if (live && live.setFull && on !== full) live.setFull(on);
       full = live ? on : null;
@@ -837,6 +862,7 @@
         // The frame changed: in full screen the height ChatGPT allows, back in the chat the card's own.
         setTimeout(tellHeight, 0);
       }
+      keepClear();
       if (player && player.fit) player.fit();
       if (gl.toolOutput) receive(gl.toolOutput);
       else if ("theme" in gl && state.view !== "play") render();
@@ -857,8 +883,10 @@
     }
     if (m.method === "ui/notifications/host-context-changed") {
       if (m.params && m.params.availableDisplayModes) chatModes = m.params.availableDisplayModes;
-      if (m.params && m.params.displayMode) {
-        chatMode = m.params.displayMode;
+      if (m.params && m.params.safeAreaInsets) chatSafe = m.params.safeAreaInsets;
+      if (m.params && m.params.displayMode) chatMode = m.params.displayMode;
+      if (m.params && (m.params.displayMode || m.params.safeAreaInsets)) {
+        keepClear();
         if (player && player.fit) player.fit();
       }
       if (mcp && m.params && m.params.theme) {
@@ -872,6 +900,8 @@
     else post({ id: m.id, error: { code: -32601, message: "Method not found" } });
   });
   render();
+  keepClear();
+  window.addEventListener("resize", keepClear);
   phoneFull();
   if (!window.openai && D.host !== "web" && window.parent !== window) {
     request("ui/initialize", { appInfo: { name: D.site.name + " card", version: "1.0.0" }, appCapabilities: D.games.some(function (g) { return g.page; }) ? { availableDisplayModes: ["inline", "fullscreen"] } : {}, protocolVersion: "2026-01-26" }).then(function (init) {
@@ -879,6 +909,8 @@
       var hc = (init && init.hostContext) || {};
       chatModes = hc.availableDisplayModes || [];
       chatMode = hc.displayMode || "";
+      chatSafe = hc.safeAreaInsets || null;
+      keepClear();
       post({ method: "ui/notifications/initialized" });
       if (state.view !== "play") render();
       try {

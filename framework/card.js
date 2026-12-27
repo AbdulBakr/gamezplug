@@ -13,12 +13,12 @@ const ID = /^[a-z][a-z0-9-]{1,39}$/;
  * data.txt that was reviewed, so neither a contribution nor a change to a game folder alone can bring page code in.
  */
 export const PAGE_GAMES = {
-  "campus-gp": "c003e010ca3582ea22b0e4695cf75b18442431e5148e12bef074e05fe9272032",
+  "campus-gp": "3bf22de75958157802c92e7723de1ca09c74554f4d286db989288a3acdeeb3e8",
   "canyon-glide-2": "800cb608db7b200dfcd5db03b8a38f7d34ff30843155235de1ffd16eb5bbb7ef",
-  "coral": "a747ac64d8d1a3e26595094f3a72ee24cb6c4329d67c445cbb5fe4c2b41fe718",
-  "doha-summit-run": "d69d5fba61e58804a84c5c24d99237cb5738b7dd29c04a12499e44c34dc158ef",
+  "coral": "0a2728b48dda186aca98bb6d5468f9d3a065d2a2f2d6f4f8bb6da174e5239adc",
+  "doha-summit-run": "fcd9b5d80a8615db942ac509ebfcc25f28423007a6e18fd9062bf64136899e59",
   "lanyard-rush-2": "38df8b9dbbd619c5b6fad544b0d6c3a35cf3c568ce6d4ab70ed7e5d72d6e3a32",
-  "queen-city-run": "08a838c5a11298562a3ebae32d306ec1214ba12629de655aeb8b33d652363780",
+  "queen-city-run": "f172164e8457b9d8dae7bb771e35b1573e6fd1b5a6d5f42996e2f2e42770d690",
   "urban-living-run": "7b78a9b3b3dcad2bcadcfe7177b3fbd38a0747da3313875850f3b0307d0c9700",
 };
 

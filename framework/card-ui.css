@@ -334,12 +334,22 @@ h3 {
   border-radius: 10px;
   background: #1b1226;
 }
+/* In full screen the last of the card scrolls clear of the host's message box (card-ui.js, keepClear). */
+.host-full #app {
+  padding-bottom: calc(14px + var(--safe-bottom, 0px));
+}
 .page-full #app {
   max-width: none;
   padding: 0;
 }
+/* A page game's picture fills the screen; its own style keeps its controls in from the edges by these four. They win over
+   what it sets on its :host, which is the browser's safe area alone. */
 .page-full .pagegame {
   border-radius: 0;
+  --t: var(--safe-top, 0px);
+  --r: var(--safe-right, 0px);
+  --b: var(--safe-bottom, 0px);
+  --l: var(--safe-left, 0px);
 }
 .playtitle {
   display: flex;

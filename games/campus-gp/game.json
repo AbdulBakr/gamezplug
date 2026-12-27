@@ -7,7 +7,7 @@
   "category": "racing",
   "tags": ["3d", "racing", "electric", "keyboard", "touch"],
   "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "instructions": {
     "goal": "Finish ahead of five rivals. One lap takes about a minute.",

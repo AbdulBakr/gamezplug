@@ -1,5 +1,5 @@
 // The start screen, the buttons and the readings over the picture.
-export const STYLE = `:host{color-scheme:dark;position:relative}
+export const STYLE = `:host{color-scheme:dark;position:relative;--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box}
 #app{position:absolute;inset:0;container-type:size;background:#0f2a33;color:#fff;font:600 16px/1.35 Barlow,"Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
@@ -10,22 +10,22 @@ button{font-family:inherit}
 @keyframes wake{0%{opacity:1}25%{opacity:.55}38%{opacity:1}100%{opacity:0}}
 .hud{position:absolute;pointer-events:none;opacity:0;transition:opacity .6s;text-shadow:0 1px 3px #000a}
 #app.on .hud{opacity:1}
-#bars{left:22px;top:18px;display:grid;gap:9px}
+#bars{left:calc(22px + var(--l));top:calc(18px + var(--t));display:grid;gap:9px}
 #bars div{display:flex;align-items:center;gap:8px}
 #bars svg{width:22px;height:22px}
 #bars i{display:block;height:11px;background:#0007;box-shadow:0 0 0 1px #0006}
 #bars b{display:block;height:100%}
-#mini{left:20px;bottom:20px;width:300px;height:170px;border-radius:12px;overflow:hidden;box-shadow:0 2px 14px #0007,0 0 0 1px #fff3}
+#mini{left:calc(20px + var(--l));bottom:calc(20px + var(--b));width:300px;height:170px;border-radius:12px;overflow:hidden;box-shadow:0 2px 14px #0007,0 0 0 1px #fff3}
 #map{width:100%;height:100%;display:block;opacity:.9}
 #time{position:absolute;right:12px;top:7px}
 #dist{position:absolute;left:12px;top:7px;color:#b9fff2}
-#spd{right:34px;bottom:22px;font:300 62px/1 Barlow,"Segoe UI",sans-serif;letter-spacing:-.01em}
+#spd{right:calc(34px + var(--r));bottom:calc(22px + var(--b));font:300 62px/1 Barlow,"Segoe UI",sans-serif;letter-spacing:-.01em}
 #spd small{font-size:25px;font-weight:300;margin-left:5px}
 #spd.off{opacity:0!important}
 #bars,#mini{transition:opacity .5s}
 .drive #bars,.drive #mini,.drive #obj{opacity:0}
-#obj{left:50%;bottom:34px;transform:translateX(-50%);font-size:20px;text-align:center;width:min(560px,44cqw)}
-#prompt{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#0c1517d9;padding:8px 16px 8px 9px;border-radius:9px;pointer-events:none;white-space:nowrap}
+#obj{left:50%;bottom:calc(34px + var(--b));transform:translateX(-50%);font-size:20px;text-align:center;width:min(560px,44cqw)}
+#prompt{position:absolute;left:50%;bottom:calc(96px + var(--b));transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#0c1517d9;padding:8px 16px 8px 9px;border-radius:9px;pointer-events:none;white-space:nowrap}
 #prompt.on{display:flex}
 kbd{font:700 13px Barlow,sans-serif;background:#f4f1e8;color:#12262b;border-radius:5px;padding:3px 9px}
 #toast{position:absolute;left:50%;top:15%;transform:translate(-50%,-8px);text-align:center;opacity:0;transition:.4s;pointer-events:none;text-shadow:0 2px 10px #000b;width:min(620px,90cqw)}
@@ -33,14 +33,14 @@ kbd{font:700 13px Barlow,sans-serif;background:#f4f1e8;color:#12262b;border-radi
 #app:has(#toast.on) #obj{opacity:0}
 #toast b{display:block;font:400 clamp(32px,5cqw,48px)/1.15 Yellowtail,cursive}
 #toast span{font-size:19px}
-#photo{position:absolute;right:28px;top:60px;background:#f6f3ea;padding:12px 12px 14px;color:#24343a;transform:translateX(130%) rotate(9deg);transition:transform .6s cubic-bezier(.2,1.2,.4,1);box-shadow:0 12px 34px #0008;text-align:center;font:400 24px Yellowtail,cursive}
+#photo{position:absolute;right:calc(28px + var(--r));top:calc(60px + var(--t));background:#f6f3ea;padding:12px 12px 14px;color:#24343a;transform:translateX(130%) rotate(9deg);transition:transform .6s cubic-bezier(.2,1.2,.4,1);box-shadow:0 12px 34px #0008;text-align:center;font:400 24px Yellowtail,cursive}
 #photo.on{transform:rotate(3deg)}
 #photo canvas{display:block;width:min(280px,46cqw);height:auto;margin-bottom:8px}
 #end{position:absolute;inset:0;display:grid;place-content:center;text-align:center;opacity:0;transition:opacity 1.6s;pointer-events:none;text-shadow:0 3px 20px #0009}
 #end.on{opacity:1}
 #end b{font:400 clamp(56px,10cqw,120px)/1 Yellowtail,cursive;color:#ffe9c4}
 #end span{font-size:22px;margin-top:10px}
-#menu{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;padding:clamp(16px,4cqw,44px);background:linear-gradient(8deg,#06222be6 0,#06222b8c 45%,#0000 78%)}
+#menu{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;padding:calc(clamp(16px,4cqw,44px) + var(--t)) calc(clamp(16px,4cqw,44px) + var(--r)) calc(clamp(16px,4cqw,44px) + var(--b)) calc(clamp(16px,4cqw,44px) + var(--l));background:linear-gradient(8deg,#06222be6 0,#06222b8c 45%,#0000 78%)}
 #menu h1{margin-top:auto}
 #app.on #menu{display:none}
 h1{font:400 clamp(56px,11cqw,110px)/.9 Yellowtail,cursive;margin:0 0 10px;color:#fff3dc;text-shadow:0 4px 24px #0006}
@@ -61,29 +61,29 @@ h1{font:400 clamp(56px,11cqw,110px)/.9 Yellowtail,cursive;margin:0 0 10px;color:
 #credit summary{cursor:pointer;min-height:28px}
 #credit a{color:inherit}
 #stick,#act{display:none}
-.touch.on #stick{display:grid;place-items:center;position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;background:#fff3;touch-action:none}
+.touch.on #stick{display:grid;place-items:center;position:absolute;left:calc(24px + var(--l));bottom:calc(24px + var(--b));width:120px;height:120px;border-radius:50%;background:#fff3;touch-action:none}
 #stick span{width:50px;height:50px;border-radius:50%;background:#fffb;pointer-events:none}
 #jump{display:none}
-.touch.on #jump{display:block;position:absolute;right:112px;bottom:24px;width:64px;height:64px;border-radius:50%;border:0;background:#0c1517b8;color:#fff;font:700 14px Barlow,sans-serif;touch-action:none}
-.touch.on #act{display:block;position:absolute;right:22px;bottom:40px;width:80px;height:80px;border-radius:50%;border:0;background:#ff6f52;color:#2a0d06;font:700 17px Barlow,sans-serif;touch-action:none}
+.touch.on #jump{display:block;position:absolute;right:calc(112px + var(--r));bottom:calc(24px + var(--b));width:64px;height:64px;border-radius:50%;border:0;background:#0c1517b8;color:#fff;font:700 14px Barlow,sans-serif;touch-action:none}
+.touch.on #act{display:block;position:absolute;right:calc(22px + var(--r));bottom:calc(40px + var(--b));width:80px;height:80px;border-radius:50%;border:0;background:#ff6f52;color:#2a0d06;font:700 17px Barlow,sans-serif;touch-action:none}
 .touch #keys,.touch #prompt kbd{display:none}
-@container(max-width:900px){#obj{bottom:auto;top:84px;font-size:17px;width:90cqw}#mini{width:210px;height:119px}}
+@container(max-width:900px){#obj{bottom:auto;top:calc(84px + var(--t));font-size:17px;width:90cqw}#mini{width:210px;height:119px}}
 
-.touch #spd{right:24px;bottom:136px;font-size:44px}
-.touch #obj{left:auto;right:14px;top:112px;transform:none;text-align:right;font-size:16px;width:calc(100cqw - 176px)}
-.touch #prompt{bottom:190px}
+.touch #spd{right:calc(24px + var(--r));bottom:calc(136px + var(--b));font-size:44px}
+.touch #obj{left:auto;right:calc(14px + var(--r));top:calc(112px + var(--t));transform:none;text-align:right;font-size:16px;width:calc(100cqw - 176px)}
+.touch #prompt{bottom:calc(190px + var(--b))}
 .touch #dist{top:auto;bottom:4px}
 @media(prefers-reduced-motion:reduce){#fade.go{animation:none}#photo,#toast{transition:none}}
-#bar{position:absolute;right:12px;top:12px;display:none;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:60cqw}
+#bar{position:absolute;right:calc(12px + var(--r));top:calc(12px + var(--t));display:none;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:60cqw}
 #app.on #bar{display:flex}
 #bar button,.alt{font:600 14px Barlow,sans-serif;color:#fff;background:#0c1517b8;border:0;border-radius:7px;padding:0 11px;min-height:34px;cursor:pointer}
 #bar button:hover,.alt:hover{background:#0c1517}
 #bar button:focus-visible,.alt:focus-visible,#quality:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .alt{min-height:48px;font-size:17px;padding:0 18px}
 .touch #bars{display:none}
-.touch #mini{left:12px;top:104px;bottom:auto;width:132px;height:75px}
+.touch #mini{left:calc(12px + var(--l));top:calc(104px + var(--t));bottom:auto;width:132px;height:75px}
 @container(max-width:640px){#bars{display:none}}
-@container(max-width:560px){#bar{left:12px;max-width:none}.touch #bar button{min-height:38px}#menu p{font-size:16px}#toast{top:26%}}
+@container(max-width:560px){#bar{left:calc(12px + var(--l));max-width:none}.touch #bar button{min-height:38px}#menu p{font-size:16px}#toast{top:26%}}
 `;
 export const BODY = `<div id="game"></div><div id="fade"></div>
 <div class="hud" id="bars">

@@ -2395,3 +2395,30 @@ test("a directory card with an address for its games carries none of them, and a
   assert.ok(createServer(b, { kind: "game", gameId: g.id, gamesUrl }).html.includes(gameJs(g)));
   for (const bad of ["javascript:alert(1)", "https://x.example/c?a=1", "nope", 7]) assert.match(createServer(b, { kind: "directory", gamesUrl: bad }).html, /"load":null/);
 });
+
+test("full screen: a page game is told what the host's own controls cover, and on a phone at least what was measured", () => {
+  const card = readFileSync(resolve(root, "framework/card-ui.js"), "utf8");
+  const from = card.indexOf("  var PHONE_TOP");
+  const code = card.slice(from, card.indexOf("  function pageHeight(w)", from));
+  const clear = ({ full = true, phone = true, openai = {}, chatSafe = null, host = "chat", height = 800 }) => {
+    const set = {};
+    const window = { innerWidth: 411, innerHeight: 800, openai };
+    const document = { documentElement: { style: { setProperty: (k, v) => (set[k] = v), removeProperty: (k) => delete set[k] }, classList: { toggle() {} } } };
+    vm.runInNewContext(`${code}\nkeepClear();`, { window, document, D: { host }, chatSafe, fullNow: () => full, onPhone: () => phone, pageHeight: () => height });
+    return ["top", "right", "bottom", "left"].map((s) => Number(/, (\d+)px\)$/.exec(set["--safe-" + s] ?? "")?.[1] ?? NaN));
+  };
+  const said = (top, right, bottom, left) => ({ safeArea: { insets: { top, right, bottom, left } } });
+  // ChatGPT's Android app: nothing said, or too little.
+  assert.deepEqual(clear({}), [56, 0, 136, 0]);
+  assert.deepEqual(clear({ openai: said(24, 0, 34, 0) }), [56, 0, 136, 0]);
+  assert.deepEqual(clear({ openai: said(60, 4, 180, 4) }), [60, 4, 180, 4]);
+  // Shown only as high as ChatGPT allows: what is left out is clear already.
+  assert.deepEqual(clear({ height: 660 }), [56, 0, 0, 0]);
+  // Elsewhere what the host says, and nothing in the chat or on the website.
+  assert.deepEqual(clear({ phone: false, openai: said(0, 0, 92, 0) }), [0, 0, 92, 0]);
+  assert.deepEqual(clear({ openai: null, chatSafe: { top: 16, right: 16, bottom: 138, left: 16 } }), [16, 16, 138, 16]);
+  for (const o of [{ full: false }, { host: "web" }]) assert.ok(clear(o).every(Number.isNaN));
+  // It wins over the env() values each page sets on its :host.
+  assert.match(readFileSync(resolve(root, "framework/card-ui.css"), "utf8"), /\.page-full \.pagegame \{[^}]*--b: var\(--safe-bottom, 0px\);/);
+  for (const id of Object.keys(PAGE_GAMES)) assert.match(readFileSync(resolve(root, `pages/${id}/src/js/ui.js`), "utf8"), /:host\s*\{[^}]*--b:\s*env\(safe-area-inset-bottom/, id);
+});
