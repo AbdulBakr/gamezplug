@@ -1111,7 +1111,7 @@ test("a game's save is checked: plain, small, and start must take it back", () =
 test("the runtime hands a save to start and reports a new one; the card keeps it", async () => {
   const fs = await import("node:fs");
   const rt = fs.readFileSync(resolve(root, "framework/runtime.js"), "utf8");
-  assert.match(rt, /g\.start\(rand, demo \? null : plain\(saved\), info\(\)\)/);
+  assert.match(rt, /g\.start\(rand, demo \? null : plain\(saved\), info\(\{ on: /);
   assert.match(rt, /o\.onSave\(JSON\.parse\(js\)\)/);
   assert.match(rt, /js\.length > SAVE_MAX/);
   assert.match(rt, /!numbersOnly\(JSON\.parse\(js\), 0\)\) return;/);
@@ -1471,7 +1471,7 @@ test("the runtime hands over the data, the day, the pictures and typed letters",
   const rt = readFileSync(resolve(root, "framework/runtime.js"), "utf8");
   assert.match(rt, /factory\(\{ mode: mode === "light" \? "light" : "dark", kit: kit, data: typeof data === "string" \? data : "", brand: brand\(brandData\) \}\)/);
   assert.match(rt, /instance\(o\.factory, mode, o\.data, o\.brand\)/);
-  assert.match(rt, /g\.start\(rand, demo \? null : plain\(saved\), info\(\)\)/);
+  assert.match(rt, /g\.start\(rand, demo \? null : plain\(saved\), info\(\{ on: /);
   assert.match(rt, /typed: typed\.charAt\(0\)/);
   assert.match(rt, /if \(!\/\^\[a-z0-9-\]\{1,32\}\$\/\.test\(n\) \|\| !PICTURE\.test\(o\.images\[n\]\)\) return;/);
   assert.match(rt, /\(\(e\.key === "p" \|\| e\.key === "P"\) && !g\.letters\)/, "P is a letter in a game that takes letters");
@@ -1662,7 +1662,7 @@ test("Watch a demo: the card offers it beside Play for a game with a bot, and a 
   assert.match(ui, /state\.demo = state\.view === "play" && out\.demo === true;/);
   assert.match(ui, /demo: state\.demo,/);
   const rt = fs.readFileSync(resolve(root, "framework/runtime.js"), "utf8");
-  assert.match(rt, /if \(o\.demo === true && hasBot\) begin\(true\);\s+else if \(o\.autoplay\) begin\(\);/);
+  assert.match(rt, /if \(o\.demo === true && hasBot\) begin\(true\);\s+else if \(o\.autoplay \|\| reply\) begin\(\);/);
   // A page that embeds the card can ask for the demo, and the card is told.
   const html = cardHtml(b, { host: "web", games: [withBot], single: true, start: { view: "play", game: withBot.id, demo: true } });
   assert.match(html, /"start":\{"view":"play","game":"[a-z0-9-]+","demo":true\}/);
