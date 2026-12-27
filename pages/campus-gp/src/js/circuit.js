@@ -47,10 +47,14 @@ export class Circuit {
     this.line = new Float32Array(N); for (let i = 0; i < N; i++) { const f = i / S, a = Math.floor(f); this.line[i] = lerp(x[m(a)], x[m(a + 1)], f - a); }
     const v = this.speed = new Float32Array(N), k = this.lineK = new Float32Array(N), w = (i) => ((i % N) + N) % N, X2 = (i) => X[w(i)] + Math.cos(H[w(i)]) * this.line[w(i)], Z2 = (i) => Z[w(i)] + Math.sin(H[w(i)]) * this.line[w(i)];
     for (let i = 0; i < N; i++) { const q = 5, ax = X2(i) - X2(i - q), az = Z2(i) - Z2(i - q), bx = X2(i + q) - X2(i), bz = Z2(i + q) - Z2(i); k[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / Math.hypot(ax, az); v[i] = Math.min(66, Math.sqrt(GRIP / Math.max(0.0005, Math.abs(k[i]) - DOWN))); }
-    this.corner = v.slice();
     for (let r = 0; r < 2; r++) { for (let i = N - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[w(i + 1)] ** 2 + 2 * BRAKE * 0.72 * DS)); }
     this.brakeSpeed = v.slice(); // the fastest one can be here and still make what follows
     for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const p = v[w(i - 1)]; v[i] = Math.min(v[i], Math.sqrt(p * p + 2 * Math.max(0.1, Math.min(13, 620 / Math.max(5, p)) - 0.0026 * p * p) * DS)); }
+  }
+  /** The fastest one can be at each point and still make what follows, for a car with this much grip, downforce and brake. */
+  limits(grip = GRIP, down = DOWN, brake = BRAKE) {
+    const N = this.N, v = new Float32Array(N); for (let i = 0; i < N; i++) v[i] = Math.min(72, Math.sqrt(grip / Math.max(0.0005, Math.abs(this.lineK[i]) - down)));
+    for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[(i + 1) % N] ** 2 + 2 * brake * 0.72 * DS)); return v;
   }
   /** A value from one of the arrays at s, between samples. */
   sample(a, s) { const f = (((s / DS) % this.N) + this.N) % this.N, i = Math.floor(f), j = (i + 1) % this.N; return lerp(a[i], a[j], f - i); }

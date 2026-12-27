@@ -25,7 +25,7 @@ export const CATEGORIES = [
   { id: "card-and-board", name: "Card & board" },
 ];
 const LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MPL-2.0", "ISC", "Unlicense", "CC0-1.0"];
-const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "origin"];
+const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "challenge", "origin"];
 /** The layouts that come with the framework (runtime.css). Contributed ones are in community/layouts/<id>/. */
 export const LAYOUTS = ["stacked", "side", "compact", "arena", "handheld"];
 export const SECRET = /(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
@@ -83,6 +83,7 @@ export function metaProblems(meta, folder, themes = ["nightfall"], layouts = LAY
   if (ins?.tips !== undefined && (!Array.isArray(ins.tips) || ins.tips.length > 5 || ins.tips.some((t) => !text(t, 1, 160)))) say("instructions.tips: at most 5 lines of 160 characters.");
   if (meta.theme !== undefined && !themes.includes(meta.theme)) say(`theme must be one of ${themes.join(", ")}.`);
   if (meta.layout !== undefined && !layouts.includes(meta.layout)) say(`layout must be one of ${layouts.join(", ")}.`);
+  if (meta.challenge !== undefined && typeof meta.challenge !== "boolean") say("challenge must be true or false.");
   if (meta.minutes !== undefined && !(Number.isInteger(meta.minutes) && meta.minutes >= 1 && meta.minutes <= 60)) say("minutes must be a whole number from 1 to 60.");
   if (meta.players !== undefined && meta.players !== 1) say("players must be 1 (multiplayer is not supported yet).");
   if (meta.art !== undefined && (meta.art.cover !== undefined && meta.art.cover !== "cover.svg")) say('art.cover must be "cover.svg".');

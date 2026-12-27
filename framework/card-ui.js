@@ -159,7 +159,7 @@
   }
 
   // ---- State ----
-  var state = { view: "directory", tab: "games", game: null, q: "", cat: "", best: {}, saves: {}, from: "directory", demo: false };
+  var state = { view: "directory", tab: "games", game: null, q: "", cat: "", best: {}, saves: {}, from: "directory", demo: false, challenge: "" };
   var player = null;
   function loadBest() {
     try {
@@ -212,6 +212,12 @@
     byId[g.id] = g;
   });
 
+  /** The code one player gave another (framework/README.md, "Challenges"), for a game that takes one, or "". */
+  function challengeOf(out) {
+    var c = out && out.challenge;
+    return byId[out && out.game] && byId[out.game].challenge && typeof c === "string" && /^[A-Za-z0-9._~-]{4,600}$/.test(c) ? c : "";
+  }
+
   /** A tool result from the host: which view to open. */
   function receive(out) {
     if (!out || typeof out !== "object") return;
@@ -220,6 +226,7 @@
       state.view = out.view === "play" ? "play" : "detail";
       // demo: true opens the game with its own player at the controls (a game without one waits for Play).
       state.demo = state.view === "play" && out.demo === true;
+      state.challenge = state.view === "play" ? challengeOf(out) : "";
     } else if (out.view === "plugins") {
       state.view = "directory";
       state.tab = "plugins";
@@ -517,6 +524,7 @@
           }
         } : null,
         failed: failed,
+        challenge: state.challenge || null,
         // Whose game it is (framework/README.md), as other games get it in ctx.brand, and the host's pictures by name.
         brand: typeof GAME_BRAND !== "undefined" ? GAME_BRAND : null,
         pictures: typeof GAME_BRAND_IMAGES !== "undefined" ? GAME_BRAND_IMAGES : null,
@@ -525,6 +533,7 @@
     }).catch(failed);
     return {
       page: g.id,
+      challenge: state.challenge,
       fit: fit,
       destroy: function () {
         gone = true;
@@ -537,7 +546,7 @@
 
   function render() {
     // A page game is not started again by a host that repeats the result it was opened with.
-    if (player && player.page && state.view === "play" && state.game === player.page && !noPage[player.page]) return;
+    if (player && player.page && state.view === "play" && state.game === player.page && !noPage[player.page] && (!state.challenge || state.challenge === player.challenge)) return;
     if (player) {
       player.destroy();
       player = null;

@@ -232,7 +232,7 @@ export function bundle(root, { today = new Date().toISOString().slice(0, 10) } =
       id: m.id, name: m.name, summary: m.summary, description: m.description, category: m.category, tags: m.tags,
       author: m.author, version: m.version, license: m.license, instructions: m.instructions,
       theme: m.theme ?? "nightfall", layout: m.layout ?? "stacked", players: 1, minutes: m.minutes ?? null,
-      art: { alt: m.art?.alt ?? `${m.name} cover art` }, prompts: m.prompts ?? [], origin: m.origin ?? "",
+      art: { alt: m.art?.alt ?? `${m.name} cover art` }, prompts: m.prompts ?? [], ...(m.challenge === true ? { challenge: true } : {}), origin: m.origin ?? "",
       added: dates.added, updated: dates.updated, cover: svgDataUri(g.cover), code: g.code,
       ...(g.data ? { data: g.data } : {}),
       ...(Object.keys(g.images).length ? { images: gameImages(g.images).images } : {}),

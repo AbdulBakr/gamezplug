@@ -718,12 +718,28 @@ control. The framework can run such a game as a **page of its own** in the same 
 - `page.brand` and `page.pictures` say whose game it is: the same object as `ctx.brand` ("Whose game it is"), or null,
   and the host's pictures as data URLs by name. Text and colours in them come from the host: check them and never write
   them as HTML.
+- `page.challenge` is a code another player shared, or null (below).
 - The card's frame stays as sealed as it is for every game: no network, no storage, nothing loaded from outside. Fonts
   and pictures must be inside the script.
 - `game.js` is still there and passes every check. It is what plays where the browser has no WebGL 2 or the page stops as
   it starts, so it should say so and still be a game. It gets `""` as `ctx.data`.
 - The directory card carries the page like any other data, so each page game makes every directory card up to 400 KB
   larger. The script is unpacked and run only when the game is opened.
+
+### Challenges
+
+A page game can let one player race or beat another without a server: it packs what they did (a lap, a score and its
+seed) into a short **challenge code**, and starts from the code it is given.
+
+- Say so in `game.json`: `"challenge": true`. Only page games can.
+- The code is 4 to 600 characters of `A-Z a-z 0-9 . _ ~ -` (`challengeCode` in [card.js](card.js)). Shorter is better:
+  people paste it, and a chat model copies it. Put a version and a check sum in it, so that a slip is caught.
+- `play_game` then takes `challenge` ("race this lap: CGP1..."), and a page that embeds the card hands one over with
+  `start: { view: "play", game: id, challenge: code }` (`/play/<id>?view=play&challenge=<code>` on the local server).
+- The game gets it as `page.challenge`. It comes from a stranger: check every value, and never write it as HTML. A code
+  that cannot be read must say so and leave the game playable. Offer a box to paste one in as well, for hosts that
+  hand over none.
+- A code is only as honest as its sender. It is for play between people, not for a ranking or a prize.
 
 ## What a game may not do
 

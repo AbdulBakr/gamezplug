@@ -8,6 +8,7 @@
 //
 //   GET  /                the directory, as the card shows it
 //   GET  /play/<id>       one game (?theme=<id>&layout=<id> to try a theme or layout on it, ?view=play to start on the board, &demo=1 with its demo playing,
+//                         ?view=play&challenge=<code> to open a game that takes one with another player's challenge,
 //                         ?brand=demo to play it as a host's branded game: framework/README.md, "Whose game it is")
 //   POST /mcp             the directory plug-in (every game)
 //   POST /plugin/<id>     one game as a plug-in of its own
@@ -18,7 +19,7 @@ import { createServer as http } from "node:http";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { bundle } from "../framework/catalog.js";
-import { cardHtml } from "../framework/card.js";
+import { cardHtml, challengeCode, takesChallenge } from "../framework/card.js";
 import { createServer } from "../framework/mcp.js";
 
 // The made-up brand of ?brand=demo: whose game it is, as a host hands it over. Its pictures are made here, as small PNG
@@ -97,7 +98,7 @@ http(async (req, res) => {
       const layout = url.searchParams.get("layout");
       const g = found && { ...found, ...(theme && b.themes.some((t) => t.id === theme) ? { theme } : {}), ...(layout && b.layouts.some((l) => l.id === layout) ? { layout } : {}) };
       const view = url.searchParams.get("view") === "play" ? "play" : "detail", branded = url.searchParams.get("brand") === "demo";
-      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
+      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}), ...(view === "play" && takesChallenge(g) && challengeCode(url.searchParams.get("challenge")) ? { challenge: challengeCode(url.searchParams.get("challenge")) } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
       return send(res, 200, html, "text/html; charset=utf-8");
     }
     if (req.method === "POST" && (url.pathname === "/mcp" || url.pathname.startsWith("/plugin/"))) {

@@ -11,7 +11,7 @@ import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
 import { LAYOUTS, LIMITS, checkCommunityTheme, layoutRenderProblems, codeProblems, layoutProblems, metaProblems, playProblems, themeImageProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { createServer } from "../framework/mcp.js";
-import { PAGE_GAMES, cardData, cardHtml, hasBot, layoutCss, styleCss, themeCss } from "../framework/card.js";
+import { PAGE_GAMES, cardData, cardHtml, challengeCode, hasBot, layoutCss, styleCss, takesChallenge, themeCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -2199,6 +2199,35 @@ test("sharing a score is offered only where there is a chat to write in", () => 
   assert.match(ui, /return Boolean\(D\.host !== "web" && h && h\.sendFollowUpMessage\);/);
   assert.match(ui, /say: canSay\(\) \? say : null,/, "page games");
   assert.match(ui, /if \(!a \|\| !canSay\(\)\) return;\s+a\.innerHTML = '<button class="link" data-say=/, "every other game");
+});
+
+test("challenges: a code reaches only a game that takes one, and only as plain characters", async () => {
+  const code = "CGP1." + "Ab3_-".repeat(20);
+  assert.equal(challengeCode(` ${code} `), code);
+  for (const bad of ["", "abc", "a b c d", "<b>hello</b>", "x".repeat(601), null, 5, { a: 1 }]) assert.equal(challengeCode(bad), "");
+  const b = bundle(root), taker = b.games.find((g) => g.id === "campus-gp"), other = b.games.find((g) => g.id === "canyon-glide-2");
+  assert.equal(takesChallenge(taker), true);
+  assert.equal(takesChallenge(other), false);
+  assert.equal(takesChallenge({ ...b.games.find((g) => !takesChallenge(g)), id: "not-a-page", challenge: true }), false);
+  const s = createServer(b, { kind: "directory" });
+  const ask = async (server, args) => (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "play_game", arguments: args } })).body.result;
+  const good = await ask(s, { game: "campus-gp", challenge: code });
+  assert.equal(good.structuredContent.challenge, code);
+  assert.match(good.content[0].text, /challenge code/);
+  const broken = await ask(s, { game: "campus-gp", challenge: "<script>" });
+  assert.equal(broken.structuredContent.challenge, undefined);
+  assert.match(broken.content[0].text, /not a valid one/);
+  const wrong = await ask(s, { game: "canyon-glide-2", challenge: code });
+  assert.equal(wrong.structuredContent.challenge, undefined);
+  assert.match(wrong.content[0].text, /does not take/);
+  assert.equal((await ask(s, { game: "campus-gp" })).structuredContent.challenge, undefined);
+  const props = async (server) => (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" })).body.result.tools.find((t) => t.name === "play_game").inputSchema.properties;
+  assert.ok((await props(s)).challenge);
+  assert.ok((await props(createServer(b, { kind: "game", gameId: "campus-gp" }))).challenge);
+  assert.equal((await props(createServer(b, { kind: "game", gameId: "canyon-glide-2" }))).challenge, undefined);
+  const data = cardData(b, {}).games;
+  assert.equal(data.find((g) => g.id === "campus-gp").challenge, true);
+  assert.equal(data.find((g) => g.id === "canyon-glide-2").challenge, undefined);
 });
 
 test("page games: the built page matches its sources and unpacks to the script the card runs", async () => {

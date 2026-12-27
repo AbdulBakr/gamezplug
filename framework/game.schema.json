@@ -59,6 +59,7 @@
       }
     },
     "prompts": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 80 }, "description": "What a person might type in the chat to start this game." },
+    "challenge": { "type": "boolean", "description": "True for a page game that takes page.challenge, a code one player gives another (framework/README.md, \"Challenges\")." },
     "origin": { "type": "string", "maxLength": 200, "description": "Where the game came from, when it was moved here from another project." }
   }
 }

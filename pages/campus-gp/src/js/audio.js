@@ -19,11 +19,11 @@ export class Sound {
     this.mus = g(this.music ? 0.2 : 0); this.step = 0; this.nextNote = ac.currentTime + 0.1; this.live = false;
   }
   /** speed 0 to 1.3, load -1 (regen) to 1, boost 0 to 1, slide 0 to 1, near: a rival's closeness 0 to 1, side -1 to 1. */
-  update({ speed, load, boost, slide, near, side, live }) {
+  update({ wet = 0, speed, load, boost, slide, near, side, live }) {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime, set = (p, v, k = 0.06) => p.setTargetAtTime(v, t, k), a = live ? 1 : 0.3, f = 70 + speed * 520 + boost * 60;
     for (const { o, r } of this.osc) set(o.frequency, f * r, 0.05);
     set(this.engLP.frequency, 700 + speed * 2600 + Math.max(0, load) * 900 + boost * 1500); set(this.engine.gain, (0.035 + 0.075 * Math.abs(load) + 0.05 * boost) * a * Math.min(1, 0.25 + speed * 3)); set(this.roar.gain, (0.05 + speed * 0.2 + boost * 0.12) * a); set(this.roarF.frequency, 160 + speed * 420);
-    set(this.wind.gain, 0.2 * speed * speed * a); set(this.windF.frequency, 500 + speed * 1100); set(this.wall.gain, (slide * 0.55 + near * near * 0.3) * a, 0.04); set(this.wallF.frequency, slide > 0.1 ? 1500 + speed * 500 : 800); if (this.pan) set(this.pan.pan, clamp(side, -1, 1) * 0.7);
+    set(this.wind.gain, (0.2 * speed * speed + wet * 0.09) * a); set(this.windF.frequency, 500 + speed * 1100); set(this.wall.gain, (slide * 0.55 + near * near * 0.3) * a, 0.04); set(this.wallF.frequency, slide > 0.1 ? 1500 + speed * 500 : 800); if (this.pan) set(this.pan.pan, clamp(side, -1, 1) * 0.7);
     this.live = live; this.tune(boost);
   }
   /** A driving loop of bass, arpeggio and drums that opens up as the race goes on. */
@@ -48,6 +48,7 @@ export class Sound {
     else if (name === "risk") for (let i = 0; i < 4; i++) this.tone(660 * Math.pow(1.26, i), 660 * Math.pow(1.26, i), 0.22, 0.16, "triangle", at + i * 0.05);
     else if (name === "miss") this.tone(210, 130, 0.22, 0.16, "square", 0, this.out, 700);
     else if (name === "boost") { this.hiss(300, 0.8, 0.9, 0, this.out, 3200); this.tone(70, 190, 0.5, 0.35, "sawtooth", 0, this.out, 900); }
+    else if (name === "radio") { this.hiss(2600, 0.07, 0.35); this.tone(1250, 1250, 0.05, 0.06, "square", at + 0.05, this.out, 2200); }
     else if (name === "near") this.hiss(3400, 0.5, 1.1, 0, this.out, 240);
     else if (name === "hit") { this.hiss(500, 0.35, 1.6, 0, this.out, 120); this.tone(120, 34, 0.35, 0.7, "square", 0, this.out, 600); }
     else if (name === "boom") { this.hiss(900, 1.4, 2.2, 0, this.out, 60); this.tone(90, 24, 1.1, 1, "sawtooth", 0, this.out, 400); }
