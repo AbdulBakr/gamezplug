@@ -13,6 +13,7 @@
 //   GET  /chat/<id>       a practice chat: the game in its plug-in's card, and you answer it as the assistant would
 //   POST /mcp             the directory plug-in (every game)
 //   POST /plugin/<id>     one game as a plug-in of its own
+//   GET  /game/<id>.js    one game's script, which the directory plug-in's card loads when the game is opened
 //   GET  /health          ok
 //
 // To try it in ChatGPT or Claude, the address must be https: put a tunnel in front of it (docs/standalone-plugins.md).
@@ -20,7 +21,7 @@ import { createServer as http } from "node:http";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { bundle } from "../framework/catalog.js";
-import { cardHtml, challengeCode, takesChallenge } from "../framework/card.js";
+import { cardHtml, challengeCode, gameJs, takesChallenge } from "../framework/card.js";
 import { createServer } from "../framework/mcp.js";
 import { chatPage } from "./chat-page.js";
 
@@ -87,7 +88,8 @@ const send = (res, status, body, type = "application/json") => {
 http(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
-    const origin = `http://localhost:${port}`;
+    // Behind a tunnel, the address the request was sent to: a card in ChatGPT or Claude loads its games from it.
+    const origin = `${req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers["x-forwarded-host"] || req.headers.host || `localhost:${port}`}`;
     if (req.method === "OPTIONS") return send(res, 204, "");
     if (req.method === "GET" && url.pathname === "/health") return send(res, 200, JSON.stringify({ ok: true }));
     if (req.method === "GET" && (url.pathname === "/" || url.pathname.startsWith("/play/"))) {
@@ -103,6 +105,10 @@ http(async (req, res) => {
       const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}), ...(view === "play" && takesChallenge(g) && challengeCode(url.searchParams.get("challenge")) ? { challenge: challengeCode(url.searchParams.get("challenge")) } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
       return send(res, 200, html, "text/html; charset=utf-8");
     }
+    if (req.method === "GET" && /^\/game\/[a-z][a-z0-9-]{1,39}\.js$/.test(url.pathname)) {
+      const g = load().games.find((x) => x.id === url.pathname.slice(6, -3));
+      return g ? send(res, 200, gameJs(g), "text/javascript; charset=utf-8") : send(res, 404, "No such game (or it fails its checks: see the terminal).", "text/plain");
+    }
     if (req.method === "GET" && url.pathname.startsWith("/chat/")) {
       const g = load().games.find((x) => x.id === url.pathname.slice(6));
       return g ? send(res, 200, chatPage(g), "text/html; charset=utf-8") : send(res, 404, "No such game (or it fails its checks: see the terminal).", "text/plain");
@@ -111,7 +117,7 @@ http(async (req, res) => {
       const b = load();
       const id = url.pathname.startsWith("/plugin/") ? url.pathname.slice(8) : "";
       if (id && !b.games.some((g) => g.id === id)) return send(res, 404, JSON.stringify({ error: "Unknown game" }));
-      const server = createServer(b, id ? { kind: "game", gameId: id, siteName: "Games (local)" } : { kind: "directory", siteName: "Games (local)", pluginUrl: (g) => `${origin}/plugin/${g}`, log: (e) => console.log(JSON.stringify(e)) });
+      const server = createServer(b, id ? { kind: "game", gameId: id, siteName: "Games (local)" } : { kind: "directory", siteName: "Games (local)", pluginUrl: (g) => `${origin}/plugin/${g}`, gamesUrl: `${origin}/game`, log: (e) => console.log(JSON.stringify(e)) });
       let raw = "";
       for await (const chunk of req) {
         raw += chunk;

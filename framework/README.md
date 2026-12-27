@@ -697,8 +697,8 @@ checker opens every file to see that it is what its name says, and refuses a sha
 not have. Keep pictures small: a 128 by 128 WebP is a few kilobytes, and drawn shapes and `kit.pixel` sprites cost
 nothing. A picture must be your own work or openly licensed; say where it came from in the game's README.
 
-Every game in a directory card is carried in it, pictures and data included, so a heavy game makes every card slower
-to open. Start from the template: `npm run new -- my-game --template word`.
+A directory card on the platform loads a game when the player opens it, pictures and data included ("Games loaded when
+they are opened"), so a heavy game is slower to open but slows no other. Start from the template: `npm run new -- my-game --template word`.
 
 ## Page games
 
@@ -833,13 +833,27 @@ version, license, instructions (goal, controls, tips), theme, layout, minutes, a
 | `catalog.js` | Reads the repository into a bundle (Node) |
 | `check.js`, `svg.js` | The checks |
 
+### Games loaded when they are opened
+
+A directory card can hold every game, or none. Give `createServer` (kind `directory`) a `gamesUrl`, an http(s) address
+with no query, and the card holds the list alone: it loads `<gamesUrl>/<id>.js?v=<version>` when a game's page or board
+is opened, once. Answer that address with `gameJs(game)` from `card.js`, as `text/javascript`, with
+`access-control-allow-origin: *`. The version is `gameVersion(game)`: it changes with the game, so an answer to the
+current version may be cached for good. An older card may ask for an older version; answer it with the game as it is now.
+
+The game comes as a script, not a fetch, because ChatGPT has ignored the connect domains a card names while it honours
+its resource domains. The card's CSP names that one origin. Where a host does not let the script load, an MCP Apps host
+(Claude) reads the same script from the server as the resource `ui://games/play/<id>.js`. If neither works the player
+gets "Try again" and the game's page on the website. Without `gamesUrl`, and in a game's own plug-in and the website's
+player, the card carries its games as before. `npm run dev` serves the directory this way.
+
 ### Errors the card reports
 
 A server can give `createServer` a `crash` option, `{ url, test }`: an http(s) address with no query. The card then
 reports its own errors there, as BizPlug's card does: an error it did not catch (a window error or an unhandled
 rejection) and a game that stopped working (it threw, or its steps were far too slow: `onError` in the runtime). A
-report is a request for a picture, `<url>?k=…&m=…`, so the card's CSP allows images from that one origin and still
-loads nothing else and connects nowhere. It carries the error's type and message, the screen, the game and its layout,
+report is a request for a picture, `<url>?k=…&m=…`, so the card's CSP allows that one origin beside the
+one its games load from (above), and the card connects nowhere. It carries the error's type and message, the screen, the game and its layout,
 the assistant (ChatGPT or Claude), the card's width, where in the card's page (`name@line:column`), the catalog commit
 the card was built from and `stage=test` for a test server. Before a message leaves the card an email address, an
 address on the web and a long number are taken out, and a message that did not come from the browser itself loses

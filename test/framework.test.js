@@ -11,7 +11,7 @@ import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
 import { LAYOUTS, LIMITS, checkCommunityTheme, layoutRenderProblems, codeProblems, layoutProblems, metaProblems, playProblems, themeImageProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { chatCodeOk, createServer } from "../framework/mcp.js";
-import { PAGE_GAMES, cardData, cardHtml, challengeCode, hasBot, layoutCss, styleCss, takesChallenge, themeCss } from "../framework/card.js";
+import { PAGE_GAMES, cardData, cardHtml, challengeCode, gameJs, gameVersion, hasBot, layoutCss, styleCss, takesChallenge, themeCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -2358,4 +2358,40 @@ test("the chat template passes, and its game asks", () => {
   const r = playProblems(code, kitJs, LIMITS.playSteps, { chat: meta.chat });
   assert.deepEqual(r.problems, []);
   assert.ok(r.report.asks > 0);
+});
+
+test("a directory card with an address for its games carries none of them, and allows that origin alone", async () => {
+  const b = bundle(root);
+  const gamesUrl = "https://mcp.games.example.com/game";
+  const ask = async (s, method, params) => (await s.handle({ jsonrpc: "2.0", id: 1, method, params })).body;
+  const s = createServer(b, { kind: "directory", gamesUrl, crash: { url: "https://mcp.games.example.com/crash/mcp" } });
+  const whole = createServer(b, { kind: "directory" });
+  for (const g of b.games) {
+    assert.ok(whole.html.includes(gameJs(g)), g.id);
+    assert.ok(!s.html.includes(`GAMES[${JSON.stringify(g.id)}] =`) && !s.html.includes(`GAME_DATA[${JSON.stringify(g.id)}] =`), g.id);
+  }
+  const data = JSON.parse(/var CARD = (.*);\n/.exec(s.html)[1]);
+  assert.equal(data.load, gamesUrl);
+  assert.equal(data.games.length, b.games.length);
+  for (const g of data.games) assert.equal(g.v, gameVersion(b.games.find((x) => x.id === g.id)));
+  // One origin, named once, for both kinds of host; nothing to connect to.
+  const app = (await ask(s, "resources/read", { uri: s.uri.app })).result.contents[0], sky = (await ask(s, "resources/read", { uri: s.uri.sky })).result.contents[0];
+  assert.deepEqual(app._meta.ui.csp, { connectDomains: [], resourceDomains: ["https://mcp.games.example.com"] });
+  assert.deepEqual(sky._meta["openai/widgetCSP"], { connect_domains: [], resource_domains: ["https://mcp.games.example.com"] });
+  // The way round for an MCP Apps host that does not let the script load.
+  const g = b.games.find((x) => x.data && !PAGE_GAMES[x.id]);
+  assert.equal((await ask(s, "resources/read", { uri: `ui://games/play/${g.id}.js` })).result.contents[0].text, gameJs(g));
+  assert.ok((await ask(s, "resources/read", { uri: "ui://games/play/no-such-game.js" })).error);
+  assert.ok((await ask(whole, "resources/read", { uri: `ui://games/play/${g.id}.js` })).error);
+  // What is served registers the game, its data and nothing else.
+  const page = vm.createContext({ GAMES: {}, GAME_DATA: {}, GAME_IMAGES: {} });
+  vm.runInContext(gameJs(g), page);
+  assert.deepEqual([Object.keys(page.GAMES), typeof page.GAMES[g.id], page.GAME_DATA[g.id]], [[g.id], "function", g.data]);
+  // A changed game is a new address and so a new card.
+  const changed = { ...b, games: b.games.map((x) => (x === g ? { ...x, code: x.code + "\n" } : x)) };
+  assert.notEqual(gameVersion(changed.games.find((x) => x.id === g.id)), gameVersion(g));
+  assert.notEqual(createServer(changed, { kind: "directory", gamesUrl }).uri.app, s.uri.app);
+  // A game's own plug-in carries its game, and an address that is not one is no address.
+  assert.ok(createServer(b, { kind: "game", gameId: g.id, gamesUrl }).html.includes(gameJs(g)));
+  for (const bad of ["javascript:alert(1)", "https://x.example/c?a=1", "nope", 7]) assert.match(createServer(b, { kind: "directory", gamesUrl: bad }).html, /"load":null/);
 });
