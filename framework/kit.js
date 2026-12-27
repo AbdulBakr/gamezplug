@@ -2302,456 +2302,300 @@
     return out;
   }
 
-  // ---- A tile map seen from inside: rays from cell to cell, the way of the first first-person games ----
+  // ---- A tile map seen from inside (framework/README.md, "A maze from the inside") ----
 
-  /**
-   * Walks a ray over a map from cell to cell. each(cx, cy, ch, d, side, out) is told of every cell on the way: how far
-   * along the ray it begins (d) and ends (out), and through which side the ray came in. It stops the walk with true.
-   */
+  var floor = Math.floor;
+  function num(v, other) {
+    return v === undefined ? other : Number(v) || 0;
+  }
+  function listOf(v) {
+    return Array.isArray(v) ? v : [];
+  }
+  function nearer(a, b) {
+    return a.d - b.d;
+  }
+  function further(a, b) {
+    return b.d - a.d;
+  }
+  /** What an option says of a tile: a table by character, or a function of a spot as tiles.cast gives it. */
+  function says(from, spot) {
+    return typeof from === "function" ? from(spot) : from && Object.hasOwn(from, spot.ch) ? from[spot.ch] : undefined;
+  }
+  /** Walks a ray from cell to cell: each(spot where it comes in) stops it with true. */
   function tileWalk(map, x, y, angle, max, each) {
-    var s = map.size, dx = mCos(angle), dy = mSin(angle);
-    var cx = Math.floor(x / s), cy = Math.floor(y / s);
-    // How far along the ray one cell is, and how far the next side of a cell is, across and down.
-    var wide = mAbs(s / dx), high = mAbs(s / dy);
-    var nx = dx > 0 ? ((cx + 1) * s - x) / dx : dx < 0 ? (cx * s - x) / dx : Infinity;
-    var ny = dy > 0 ? ((cy + 1) * s - y) / dy : dy < 0 ? (cy * s - y) / dy : Infinity;
-    // Inside a wall to begin with, or right on its edge: the wall is there at once.
+    var s = map.size, dx = mCos(angle), dy = mSin(angle), cx = floor(x / s), cy = floor(y / s);
+    var nx = dx ? ((cx + (dx > 0)) * s - x) / dx : Infinity, ny = dy ? ((cy + (dy > 0)) * s - y) / dy : Infinity;
     var side = mAbs(dx) > mAbs(dy) ? "x" : "y", d = 0;
-    // Written so that a number that is not one ends it too.
     while (cx >= 0 && cy >= 0 && cx < map.cols && cy < map.rows) {
-      if (each(cx, cy, tileAt(map, cx, cy), d, side, mMin(nx, ny))) return;
+      var hx = x + dx * d, hy = y + dy * d;
+      if (each({ ch: tileAt(map, cx, cy), cx: cx, cy: cy, x: hx, y: hy, distance: d, side: side, along: clamp((side === "x" ? hy - cy * s : hx - cx * s) / s, 0, 1) })) return;
       side = nx < ny ? "x" : "y";
-      d = side === "x" ? nx : ny;
-      if (!(d <= max && d < Infinity)) return;
-      if (side === "x") { cx += dx > 0 ? 1 : -1; nx += wide; }
-      else { cy += dy > 0 ? 1 : -1; ny += high; }
+      d = mMin(nx, ny);
+      if (!(d < Infinity) || d > max) return;
+      if (side === "x") { cx += dx > 0 ? 1 : -1; nx += mAbs(s / dx); }
+      else { cy += dy > 0 ? 1 : -1; ny += mAbs(s / dy); }
     }
   }
-  /** What a ray meets, when it meets a cell at distance d through a side. */
-  function tileHit(map, x, y, angle, cx, cy, ch, d, side) {
-    var s = map.size, hx = x + mCos(angle) * d, hy = y + mSin(angle) * d;
-    return { ch: ch, cx: cx, cy: cy, x: hx, y: hy, distance: d, side: side, along: clamp((side === "x" ? hy - cy * s : hx - cx * s) / s, 0, 1) };
+  function isSolid(map, t) {
+    return map.solid.indexOf(t.ch) >= 0;
   }
-  /**
-   * What a ray from x, y meets first among a map's solid tiles: { ch, cx, cy, x, y, distance, side, along }, or null when
-   * it meets none within `max` or leaves the map. Angle 0 looks right along the map and turning right adds to it. side is
-   * "x" for a face at the left or right of a tile and "y" for one above or below; along is where on that face, 0 to 1.
-   */
+  /** The first solid tile a ray meets: { ch, cx, cy, x, y, distance, side, along }, or null. Angle 0 looks right. */
   function tileCast(map, x, y, angle, max) {
     var hit = null;
-    tileWalk(map, x, y, angle, max === undefined ? Infinity : max, function (cx, cy, ch, d, side) {
-      if (map.solid.indexOf(ch) < 0) return false;
-      hit = tileHit(map, x, y, angle, cx, cy, ch, d, side);
-      return true;
+    tileWalk(map, x, y, angle, max, function (t) {
+      if (isSolid(map, t)) hit = t;
+      return hit;
     });
     return hit;
   }
-  /** Whether nothing solid stands between two spots of a map. The tiles the two are in do not count. */
-  function tileSees(map, x1, y1, x2, y2) {
-    return clearWay(map, x1, y1, x2, y2, null);
-  }
-  /** The same, with `blocks(cx, cy, ch)` to say which solid tiles stand in the way. */
-  function clearWay(map, x1, y1, x2, y2, blocks) {
-    var far = dist(x1, y1, x2, y2), s = map.size;
-    if (!(far < Infinity)) return false;
-    var ax = Math.floor(x1 / s), ay = Math.floor(y1 / s), bx = Math.floor(x2 / s), by = Math.floor(y2 / s), clear = true;
-    tileWalk(map, x1, y1, Math.atan2(y2 - y1, x2 - x1), far, function (cx, cy, ch) {
-      if (cx === bx && cy === by) return true;
-      if ((cx === ax && cy === ay) || map.solid.indexOf(ch) < 0 || (blocks && !blocks(cx, cy, ch))) return false;
-      clear = false;
-      return true;
+  /** Whether nothing solid (that `blocks`) stands between two spots, their own tiles aside. */
+  function tileSees(map, x1, y1, x2, y2, blocks) {
+    var far = dist(x1, y1, x2, y2), s = map.size, clear = far < Infinity;
+    var ax = floor(x1 / s), ay = floor(y1 / s), bx = floor(x2 / s), by = floor(y2 / s);
+    if (clear) tileWalk(map, x1, y1, Math.atan2(y2 - y1, x2 - x1), far, function (t) {
+      if (t.cx === bx && t.cy === by) return true;
+      clear = !isSolid(map, t) || (t.cx === ax && t.cy === ay) || Boolean(blocks && !blocks(t));
+      return !clear;
     });
     return clear;
   }
-  /**
-   * A maze as rows of text, "#" for hedge and " " for path, `across` rooms wide and `down` rooms high: 2 * across + 1
-   * characters by 2 * down + 1, with a room at every odd cell. There is one way between any two rooms; `loops` opens
-   * that many more hedges, so there are ways round.
-   */
+  /** A maze as rows of text: a room at every odd cell, one way between any two, `loops` more openings. */
   function tileMaze(rand, across, down, o) {
-    across = mMax(1, Math.floor(Number(across) || 1));
-    down = mMax(1, Math.floor(Number(down) || 1));
-    var g = grid(across * 2 + 1, down * 2 + 1, "#"), trail = [[1, 1]], shut = [];
-    g[1][1] = " ";
-    // Cuts a path from room to room, and goes back along it from a dead end, until every room has been reached.
-    while (trail.length) {
-      var at = trail[trail.length - 1];
-      var next = shuffle(rand, [[1, 0], [-1, 0], [0, 1], [0, -1]]).filter(function (d) {
-        var row = g[at[1] + d[1] * 2];
-        return row && row[at[0] + d[0] * 2] === "#";
-      })[0];
-      if (!next) { trail.pop(); continue; }
-      g[at[1] + next[1]][at[0] + next[0]] = " ";
-      g[at[1] + next[1] * 2][at[0] + next[0] * 2] = " ";
-      trail.push([at[0] + next[0] * 2, at[1] + next[1] * 2]);
+    across = mMax(1, floor(Number(across) || 1)) * 2;
+    down = mMax(1, floor(Number(down) || 1)) * 2;
+    var g = grid(across + 1, down + 1, "#"), trail = [[1, 1]], shut = [], at;
+    function isShut(d) {
+      return (g[at[1] + d[1] * 2] || "")[at[0] + d[0] * 2] === "#";
     }
-    for (var y = 1; y < down * 2; y++) for (var x = 1 + (y % 2); x < across * 2; x += 2) if (g[y][x] === "#") shut.push([x, y]);
-    shuffle(rand, shut).slice(0, mMax(0, Number(o && o.loops) || 0)).forEach(function (c) {
-      g[c[1]][c[0]] = " ";
-    });
-    return g.map(function (row) {
-      return row.join("");
-    });
+    g[1][1] = " ";
+    // From room to room, and back from a dead end.
+    while ((at = trail[trail.length - 1])) {
+      var to = shuffle(rand, [[1, 0], [-1, 0], [0, 1], [0, -1]]).filter(isShut)[0];
+      if (!to) { trail.pop(); continue; }
+      g[at[1] + to[1]][at[0] + to[0]] = " ";
+      trail.push(at = [at[0] + to[0] * 2, at[1] + to[1] * 2]);
+      g[at[1]][at[0]] = " ";
+    }
+    for (var y = 1; y < down; y++) for (var x = 1 + (y % 2); x < across; x += 2) if (g[y][x] === "#") shut.push([x, y]);
+    shuffle(rand, shut).slice(0, mMax(0, Number(o && o.loops) || 0)).forEach(function (c) { g[c[1]][c[0]] = " "; });
+    return g.map(function (row) { return row.join(""); });
   }
 
-  var HEX2 = [];
-  for (var hx = 0; hx < 256; hx++) HEX2.push((hx < 16 ? "0" : "") + hx.toString(16));
-  function hexOf(r, g, b) {
-    return "#" + HEX2[r > 255 ? 255 : r < 0 ? 0 : (r + 0.5) | 0] + HEX2[g > 255 ? 255 : g < 0 ? 0 : (g + 0.5) | 0] + HEX2[b > 255 ? 255 : b < 0 ? 0 : (b + 0.5) | 0];
-  }
-  /**
-   * A kit.pixel sprite as wall pictures from fine to coarse, each half the size of the one before: { w, h, at }, where at
-   * holds a colour as [r, g, b], or null where it is see-through. A far wall takes a coarse one: fewer shapes, no flicker.
-   */
-  var picSeen = typeof WeakMap === "function" ? new WeakMap() : null;
+  /** A kit.pixel sprite as ever coarser pictures, each half the last: { w, h, at: rows of [r, g, b] or null }. */
+  var picSeen = new WeakMap();
   function wallPicture(sp) {
-    var known = picSeen && picSeen.get(sp);
-    if (known) return known;
-    var one = { w: sp.w, h: sp.h, at: grid(sp.w, sp.h, null) }, all = [one];
+    if (!(sp && sp.runs && sp.w && sp.h)) return null;
+    var all = picSeen.get(sp), p = { w: sp.w, h: sp.h, at: grid(sp.w, sp.h, null) };
+    if (all) return all;
+    all = [p];
     sp.runs.forEach(function (r) {
-      var c = rgb(r[3]);
-      for (var i = 0; i < r[2]; i++) one.at[r[1]][r[0] + i] = c;
+      for (var c = rgb(r[3]), i = 0; i < r[2]; i++) p.at[r[1]][r[0] + i] = c;
     });
-    while (one.w > 1 || one.h > 1) {
-      var w = Math.ceil(one.w / 2), h = Math.ceil(one.h / 2), less = { w: w, h: h, at: grid(w, h, null) };
+    while (p.w > 1 || p.h > 1) {
+      var w = Math.ceil(p.w / 2), h = Math.ceil(p.h / 2), less = { w: w, h: h, at: grid(w, h, null) };
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-        var sum = [0, 0, 0], n = 0, of = 0;
-        for (var j = 0; j < 2; j++) for (var i = 0; i < 2; i++) {
-          if (y * 2 + j >= one.h || x * 2 + i >= one.w) continue;
-          var c = one.at[y * 2 + j][x * 2 + i];
-          of++;
-          if (c) { n++; sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; }
+        var r = 0, g = 0, b = 0, n = 0, of = 0;
+        for (var i = 0; i < 4; i++) {
+          var c = (p.at[y * 2 + (i >> 1)] || [])[x * 2 + (i % 2)];
+          if (c !== undefined) of++;
+          if (c) { n++; r += c[0]; g += c[1]; b += c[2]; }
         }
-        if (n && n * 2 >= of) less.at[y][x] = [sum[0] / n, sum[1] / n, sum[2] / n];
+        if (n && n * 2 >= of) less.at[y][x] = [r / n, g / n, b / n];
       }
-      all.push(less);
-      one = less;
+      all.push(p = less);
     }
-    if (picSeen) picSeen.set(sp, all);
+    picSeen.set(sp, all);
     return all;
   }
 
-  // A wall with no picture is one of a single colour, cut into pieces: each has its own light, and its own place among the
-  // things that stand by the wall.
-  var PLAIN = { w: 6, h: 4, at: grid(6, 4, null) };
-  var LOOK_SHAPES = 2600, LOOK_LAMPS = 12;
-  /**
-   * A tile map as an eye inside it sees it, as shapes: a sky and a floor, then the walls, sorted from far to near with the
-   * things that stand among them. Rays find which walls can be seen; each is then painted where it is, so its edges are
-   * straight. eye is { x, y, angle, height } in the map's units; height is how high it is over the floor, half a wall
-   * unless given. Options, all of them optional:
-   *
-   * - the board: width, height, fov (up and down, in degrees, as in d3.camera), horizon
-   * - walls: tall (how high: a tile), heights ({ character: height }), colours ({ character: colour }), pictures ({
-   *   character: a kit.pixel sprite }), open (how far a tile has slid aside, 0 to 1). A function of what tiles.cast
-   *   returns will do for the last three
-   * - light: ambient (0 to 1, or a hex colour), lamps ([{ x, y, high, colour, reach, power }]), fog, fogStart, fogEnd
-   * - floor and sky: floor, ground ({ character: a colour or a kit.pixel sprite }, or a function of character, cx, cy),
-   *   shine (0 to 1), sky, stars (how many), far ([{ angle, high, see }])
-   * - things: [{ x, y, see }]; see is a kit.d3 sprite, mesh or group made round 0, 0, 0, a spot on the floor
-   */
+  /** A tile map as an eye in it sees it: rays find the walls in view, and each is painted where it stands. */
   function tileLook(map, eye, o) {
     o = o || {};
-    var s = map.size, tall = Number(o.tall) || s, heights = o.heights || {};
-    var up = eye.height === undefined ? tall / 2 : Number(eye.height) || 0;
-    // The same camera kit.d3 has, so walls and things agree: x is x, and down the map is towards the viewer.
-    var cam = camera({ x: eye.x, y: up, z: -eye.y, yaw: eye.angle + Math.PI / 2, fov: o.fov, near: s / 50, far: 1e6, width: o.width, height: o.height, horizon: o.horizon });
-    var f = viewOf(cam).f, W = cam.width, H = cam.height, h = cam.horizon, near = s / 50;
-    var ca = mCos(eye.angle), sa = mSin(eye.angle);
-    var fogStart = o.fogStart === undefined ? s : Number(o.fogStart), fogEnd = o.fogEnd === undefined ? s * 8 : Number(o.fogEnd);
-    var fog = fogEnd > fogStart ? rgb(o.fog) : null;
-    var colours = o.colours || {}, pictures = o.pictures || {}, shine = clamp(Number(o.shine) || 0, 0, 1);
-    var highest = tall, k;
-    for (k in heights) if (Object.hasOwn(heights, k)) highest = mMax(highest, Number(heights[k]) || 0);
-    function heightOf(ch) {
-      return Object.hasOwn(heights, ch) ? Number(heights[ch]) || 0 : tall;
+    var s = map.size, near = s / 50, tall = Number(o.tall) || s, up = num(eye.height, tall / 2), table = typeof o.colours !== "function";
+    var cam = camera({ x: eye.x, y: up, z: -eye.y, yaw: eye.angle + Math.PI / 2, fov: o.fov, near: near, far: 1e6, width: o.width, height: o.height, horizon: o.horizon });
+    var f = viewOf(cam).f, W = cam.width, H = cam.height, h = cam.horizon, ca = mCos(eye.angle), sa = mSin(eye.angle);
+    var fogStart = num(o.fogStart, s), fogEnd = num(o.fogEnd, s * 8), fog = fogEnd > fogStart ? rgb(o.fog) : null, mist = { fog: o.fog, fogStart: fogStart, fogEnd: fogEnd };
+    var shine = clamp(num(o.shine, 0), 0, 1), highest = mMax.apply(null, Object.keys(o.heights || {}).map(function (ch) { return heightOf({ ch: ch }); }).concat(tall));
+    function heightOf(t) {
+      return num(says(o.heights, t), tall);
     }
-    /** How far ahead of the eye a spot of the map is, and how far to its right. */
-    function ahead(x, y) {
-      return (x - eye.x) * ca + (y - eye.y) * sa;
+    function colourOf(spot) {
+      return says(o.colours, spot) || (table && "#7f88a8");
     }
-    function aside(x, y) {
-      return (y - eye.y) * ca - (x - eye.x) * sa;
+    function yAt(high, d) {
+      return h + ((up - high) * f) / d;
+    }
+    // How far a point [x, y] is ahead of the eye, and where across the board.
+    function ahead(p) {
+      return (p[0] - eye.x) * ca + (p[1] - eye.y) * sa;
+    }
+    function over(p) {
+      return W / 2 + (((p[1] - eye.y) * ca - (p[0] - eye.x) * sa) * f) / mMax(ahead(p), near);
+    }
+    function spotOf(t, p, side, along) {
+      return { ch: t.ch, cx: t.cx, cy: t.cy, x: p[0], y: p[1], distance: dist(p[0], p[1], eye.x, eye.y), side: side, along: along };
+    }
+    /** Paints a flat piece with corners [x, y, high], cut off at the eye, unless it is above or below the board. */
+    function flatPiece(out, colour, corners) {
+      var shape = ["poly", colour], under = false, above = false;
+      clipPoly(corners, ca, sa, 0, -eye.x * ca - eye.y * sa - near).forEach(function (p) {
+        var y = r1(yAt(p[2], ahead(p)));
+        under = under || y >= 0;
+        above = above || y <= H;
+        shape.push(r1(over(p)), y);
+      });
+      if (under && above && shape.length >= 8) out.push(shape);
     }
 
-    // ---- Light: what is everywhere (ambient), and what each lamp adds where it reaches and no wall is in its way ----
-    var lit = Array.isArray(o.lamps) || o.ambient !== undefined;
-    var amb = rgb(o.ambient);
-    if (amb) amb = [amb[0] / 255, amb[1] / 255, amb[2] / 255];
-    else {
-      k = o.ambient === undefined ? (lit ? 0.25 : 1) : clamp(Number(o.ambient) || 0, 0, 1);
-      amb = [k, k, k];
-    }
-    // The lamps that reach something in view, nearest first.
-    var lamps = [];
-    (Array.isArray(o.lamps) ? o.lamps : []).forEach(function (l) {
-      var c = rgb(l.colour) || [255, 255, 255], power = l.power === undefined ? 1 : clamp(Number(l.power) || 0, 0, 8), reach = l.reach === undefined ? s * 3 : Number(l.reach) || 0;
-      var d = ahead(l.x, l.y);
-      if (!(power > 0 && reach > 0 && d > -reach && !(fog && d - reach > fogEnd))) return;
-      lamps.push({ x: l.x, y: l.y, high: l.high === undefined ? tall / 2 : Number(l.high) || 0, r: (c[0] / 255) * power, g: (c[1] / 255) * power, b: (c[2] / 255) * power, reach: reach, colour: l.colour, power: power, d: dist(l.x, l.y, eye.x, eye.y) });
-    });
-    lamps.sort(function (a, b) {
-      return a.d - b.d;
-    });
-    if (lamps.length > LOOK_LAMPS) lamps.length = LOOK_LAMPS;
-    var opened = typeof o.open === "function" ? o.open : null;
-    /** The lamps that shine on a spot, each with how far off it is on the map (squared) and how squarely it faces a wall. */
+    var lit = Array.isArray(o.lamps) || o.ambient !== undefined, k = clamp(num(o.ambient, lit ? 0.25 : 1), 0, 1);
+    var amb = (rgb(o.ambient) || [k * 255, k * 255, k * 255]).map(function (v) { return v / 255; });
+    var lamps = listOf(o.lamps).map(function (l) {
+      return extend({ high: num(l.high, tall / 2), c: rgb(l.colour) || [255, 255, 255], reach: num(l.reach, s * 3), power: clamp(num(l.power, 1), 0, 8), d: dist(l.x, l.y, eye.x, eye.y) }, l);
+    }).filter(function (l) {
+      var d = ahead([l.x, l.y]);
+      return l.power > 0 && l.reach > 0 && d > -l.reach && !(fog && d - l.reach > fogEnd);
+    }).sort(nearer).slice(0, 12);
+    /** The lamps that shine on a spot: how far off (d, squared), and how far out in front of a wall. */
     function shining(x, y, side, from) {
       var list = [];
-      for (var i = 0; i < lamps.length; i++) {
-        var l = lamps[i], dx = l.x - x, dy = l.y - y, d2 = dx * dx + dy * dy;
-        if (d2 >= l.reach * l.reach) continue;
-        // How far the lamp is out in front of the wall; behind it, it lights the other side.
-        var out = side === "x" ? dx * from : side === "y" ? dy * from : 0;
-        if (side && out <= 0) continue;
-        // What can be seen is in the light of a lamp at the eye.
-        if (l.d > near && !clearWay(map, x, y, l.x, l.y, function (cx, cy, ch) { return heightOf(ch) > l.high && !(opened && opened({ ch: ch, cx: cx, cy: cy }) >= 0.5); })) continue;
-        list.push({ l: l, d2: d2, out: out });
-      }
+      lamps.forEach(function (l) {
+        var dx = l.x - x, dy = l.y - y, d = dx * dx + dy * dy, out = side === "x" ? dx * from : dy * from;
+        if (d >= l.reach * l.reach || (side && out <= 0)) return;
+        // A lamp at the eye lights all it sees.
+        if (l.d <= near || tileSees(map, x, y, l.x, l.y, function (t) { return heightOf(t) > l.high && !(says(o.open, t) >= 0.5); })) list.push({ l: l, d: d, out: out });
+      });
       return list;
     }
-    var L = [1, 1, 1];
-    /** Sets L to the light at a height, on a wall or (flat) on the floor or the top of a wall. */
-    function light(list, high, flat) {
-      var r = 0, g = 0, b = 0;
-      for (var i = 0; i < list.length; i++) {
-        var q = list[i], l = q.l, dz = l.high - high, d = mSqrt(q.d2 + dz * dz) || 1e-6, fall = 1 - d / l.reach;
-        if (fall <= 0) continue;
-        fall *= fall * (0.35 + 0.65 * clamp((flat ? dz : q.out) / d, 0, 1));
-        r += l.r * fall;
-        g += l.g * fall;
-        b += l.b * fall;
-      }
-      // Two lamps on one spot are brighter than one, but never glaring.
-      L[0] = amb[0] + r / (1 + r * 0.45);
-      L[1] = amb[1] + g / (1 + g * 0.45);
-      L[2] = amb[2] + b / (1 + b * 0.45);
-    }
-    /** A colour in the light L, shaded, at a distance in the fog. */
-    function seen(c, shade, d) {
-      var r = c[0] * L[0] * shade, g = c[1] * L[1] * shade, b = c[2] * L[2] * shade;
-      if (fog) {
-        var t = clamp((d - fogStart) / (fogEnd - fogStart), 0, 1);
-        r = mMin(r, 255) + (fog[0] - mMin(r, 255)) * t;
-        g = mMin(g, 255) + (fog[1] - mMin(g, 255)) * t;
-        b = mMin(b, 255) + (fog[2] - mMin(b, 255)) * t;
-      }
-      return hexOf(r, g, b);
+    /** A colour in the light of those lamps, shaded, in the fog: at a height, on a wall or on something flat. */
+    function seen(c, list, high, flat, shade, d) {
+      var sum = [0, 0, 0], t = fog ? clamp((d - fogStart) / (fogEnd - fogStart), 0, 1) : 0;
+      list.forEach(function (q) {
+        var l = q.l, dz = l.high - high, d = mSqrt(q.d + dz * dz) || 1e-6, fall = 1 - d / l.reach;
+        fall *= mMax(fall, 0) * (0.35 + 0.65 * clamp((flat ? dz : q.out) / d, 0, 1)) * l.power / 255;
+        for (var i = 0; i < 3; i++) sum[i] += l.c[i] * fall;
+      });
+      // Rolled off, so that many lamps never glare.
+      return hex.apply(null, sum.map(function (v, i) { return lerp(mMin(c[i] * (amb[i] + v / (1 + v * 0.45)) * shade, 255), fog ? fog[i] : 0, t); }));
     }
 
-    // ---- What can be seen: a ray for every two units of the board, and the tiles it passes on the way ----
-    var faces = [], known = {}, tops = {}, cells = {}, ground = [];
-    var n = Math.ceil(W / 2), sight = fog ? fogEnd : s * 16;
-    for (var i = 0; i < n; i++) (function (i) {
-      var off = Math.atan(((i + 0.5) * 2 - W / 2) / f), angle = eye.angle + off, flat = mCos(off);
-      // Everything under this height on the board is behind a nearer wall.
-      var line = H;
-      tileWalk(map, eye.x, eye.y, angle, Infinity, function (cx, cy, ch, along, side) {
-        var cell = cy * map.cols + cx, d = mMax(along * flat, near);
-        if (map.solid.indexOf(ch) < 0) {
-          if (o.ground && d < sight && !cells[cell]) {
-            cells[cell] = true;
-            ground.push([cx, cy, ch]);
-          }
+    // A ray for every two units of the board finds the walls and the floor in view.
+    var faces = [], known = {}, tops = {}, cells = {}, ground = [], list = [], left = 2600;
+    for (var i = 0; i * 2 < W; i++) {
+      var off = Math.atan(((i + 0.5) * 2 - W / 2) / f), angle = eye.angle + off, flat = mCos(off), line = H;
+      tileWalk(map, eye.x, eye.y, angle, undefined, function (t) {
+        var cell = t.cy * map.cols + t.cx, d = mMax(t.distance * flat, near);
+        if (!isSolid(map, t)) {
+          if (o.ground && d < (fog ? fogEnd : s * 16) && !cells[cell]) ground.push(cells[cell] = extend({ d: ahead([(t.cx + 0.5) * s, (t.cy + 0.5) * s]) }, t));
           return false;
         }
-        var slid = 0;
-        if (opened) {
-          var hit = tileHit(map, eye.x, eye.y, angle, cx, cy, ch, along, side);
-          slid = clamp(Number(opened(hit)) || 0, 0, 1);
-          if (hit.along < slid || slid === 1) return false;
-        }
-        var high = heightOf(ch), y = h - ((high - up) * f) / d;
+        var slid = clamp(num(says(o.open, t), 0), 0, 1), high = heightOf(t), y = yAt(high, d);
+        if (t.along < slid || slid === 1) return false;
         if (y < line) {
-          var from = (side === "x" ? mCos(angle) : mSin(angle)) > 0 ? -1 : 1, name = cell * 4 + (side === "x" ? 0 : 2) + (from > 0 ? 1 : 0), face = known[name];
-          if (!face) faces.push(face = known[name] = { ch: ch, cx: cx, cy: cy, side: side, from: from, high: high, slid: slid, first: i, last: i, d: d, foot: false });
+          var from = (t.side === "x" ? mCos(angle) : mSin(angle)) > 0 ? -1 : 1, name = cell + t.side + from, face = known[name];
+          if (!face) faces.push(face = known[name] = extend({ from: from, high: high, slid: slid, first: i, d: d }, t));
           face.last = i;
           face.d = mMin(face.d, d);
-          if (line === H) face.foot = true;
+          face.foot = face.foot || line === H;
           if (up > high) tops[cell] = face;
           line = y;
         }
         return high >= highest || line <= 0;
       });
-    })(i);
+    }
 
-    // ---- The walls, near ones first so that they get the finest pictures ----
-    var list = [], left = LOOK_SHAPES;
-    faces.sort(function (a, b) {
-      return a.d - b.d;
-    });
-    faces.forEach(function (w) {
-      // The two ends of the face on the map, and from there where any spot along it is.
-      var ax = (w.cx + (w.side === "x" && w.from > 0 ? 1 : 0)) * s, ay = (w.cy + (w.side === "y" && w.from > 0 ? 1 : 0)) * s;
-      // An eye that touches the wall is still a little in front of it.
-      if (w.side === "x" && (eye.x - ax) * w.from < near) ax = eye.x - w.from * near;
-      if (w.side === "y" && (eye.y - ay) * w.from < near) ay = eye.y - w.from * near;
-      var bx = w.side === "x" ? ax : ax + s, by = w.side === "y" ? ay : ay + s;
-      var f1 = ahead(ax, ay), f2 = ahead(bx, by) - f1, s1 = aside(ax, ay), s2 = aside(bx, by) - s1;
-      var mid = mMax((mMax(f1, near) + mMax(f1 + f2, near)) / 2, near), tallNow = (w.high * f) / mid;
-      var wideNow = mAbs(((s1 + s2) * f) / mMax(f1 + f2, near) - (s1 * f) / mMax(f1, near));
-      function about(along) {
-        var x = lerp(ax, bx, along), y = lerp(ay, by, along);
-        return { ch: w.ch, cx: w.cx, cy: w.cy, x: x, y: y, distance: dist(x, y, eye.x, eye.y), side: w.side, along: along };
+    // The walls, near ones first: they get the finest pictures.
+    faces.sort(nearer).forEach(function (w) {
+      // Its plane, and where it starts. An eye that touches it is still a little in front of it.
+      var X = w.side === "x", from = w.from, e = X ? eye.x : eye.y, plane = ((X ? w.cx : w.cy) + (from > 0)) * s, start = (X ? w.cy : w.cx) * s;
+      if ((e - plane) * from < near) plane = e - from * near;
+      function at(along) {
+        return X ? [plane, start + s * along] : [start + s * along, plane];
       }
-      var plain = typeof colours === "function" ? null : colours[w.ch] || "#7f88a8";
-      var pic = typeof pictures === "function" ? pictures(about(0.5)) : Object.hasOwn(pictures, w.ch) ? pictures[w.ch] : null;
-      var sizes = pic && pic.runs && pic.w && pic.h ? wallPicture(pic) : [plain ? PLAIN : { w: 24, h: 1, at: [new Array(24).fill(null)] }], at = 0;
-      // The finest picture whose rows and columns are still a few units on the board, and that there is room for.
-      while (at < sizes.length - 1 && (tallNow / sizes[at].h < 3 || wideNow / sizes[at].w < 2 || sizes[at].w * sizes[at].h > left / 3)) at++;
-      var shade = w.side === "y" ? 0.78 : 1;
-      paint(sizes[at], false);
-      // A wet or polished floor shows the wall upside down under itself, coarser, and fainter the higher it is.
-      if (shine && w.foot) {
-        while (at < sizes.length - 1 && sizes[at].h > 5) at++;
-        paint(sizes[at], true);
-      }
-      function paint(p, under) {
+      var tallNow = (w.high * f) / mMax(ahead(at(0.5)), near), wideNow = mAbs(over(at(1)) - over(at(0))), k = 0;
+      // Without a picture: one colour, in pieces with their own light and place in the order.
+      var sizes = wallPicture(says(o.pictures, spotOf(w, at(0.5), w.side, 0.5))) || [{ w: table ? 6 : 24, h: table && (lamps.length || shine) ? 4 : 1 }];
+      // The finest picture whose squares are a few units on the board, if there is room.
+      while (k < sizes.length - 1 && (tallNow / sizes[k].h < 3 || wideNow / sizes[k].w < 2 || sizes[k].w * sizes[k].h > left / 3)) k++;
+      paint(sizes[k], 1);
+      // In a floor that shines: upside down, coarser, and fainter the higher it is.
+      if (!shine || !w.foot) return;
+      while (k < sizes.length - 1 && sizes[k].h > 5) k++;
+      paint(sizes[k], -1);
+      function paint(p, way) {
         for (var j = 0; j < p.w && left > 0; j++) {
-          var a = w.slid + j / p.w, b = mMin(1, w.slid + (j + 1) / p.w);
-          if (a >= 1) break;
-          var fa = f1 + f2 * a, fb = f1 + f2 * b, sa1 = s1 + s2 * a, sb1 = s1 + s2 * b, t;
-          if (fa < near && fb < near) continue;
-          if (fa < near) { t = (near - fa) / (fb - fa); sa1 += (sb1 - sa1) * t; fa = near; }
-          else if (fb < near) { t = (near - fb) / (fa - fb); sb1 += (sa1 - sb1) * t; fb = near; }
-          var xa = W / 2 + (sa1 * f) / fa, xb = W / 2 + (sb1 * f) / fb;
-          if (xa > xb) { t = xa; xa = xb; xb = t; t = fa; fa = fb; fb = t; }
-          // Only what is on the board, and what the rays saw of this face with a little to either side.
-          if (xb < mMax(0, w.first * 2 - 2) || xa > mMin(W, w.last * 2 + 4)) continue;
-          var hit = about((a + b) / 2), d = (fa + fb) / 2, see = [];
-          var c = plain || colours(hit), c3 = rgb(c);
-          // A spot just in front of the wall, so the wall itself is in no lamp's way.
-          var on = lamps.length && c3 ? shining(w.side === "x" ? hit.x + w.from * s * 0.001 : hit.x, w.side === "y" ? hit.y + w.from * s * 0.001 : hit.y, w.side, w.from) : [];
-          var most = c3 && (on.length || under) ? Math.ceil(p.h / 4) : p.h;
-          for (var row = 0; row < p.h; ) {
-            var q = c3 ? p.at[row][j] : null, next = row + 1;
-            while (next < p.h && next - row < most && (!c3 || p.at[next][j] === q)) next++;
-            var z1 = w.high * (1 - row / p.h), z2 = w.high * (1 - next / p.h), colour = c;
-            if (c3) {
-              light(on, (z1 + z2) / 2, false);
-              colour = seen(q || c3, shade, d);
-            }
-            var last = next === p.h, y1a, y1b, y2a, y2b;
-            if (under) {
-              y1a = h + ((z2 + up) * f) / fa; y1b = h + ((z2 + up) * f) / fb;
-              y2a = h + ((z1 + up) * f) / fa; y2b = h + ((z1 + up) * f) / fb;
-              colour = c3 ? colour + HEX2[mRound(255 * shine * (1 - (z1 + z2) / 2 / w.high))] : "";
-            } else {
-              y1a = h - ((z1 - up) * f) / fa; y1b = h - ((z1 - up) * f) / fb;
-              // Each piece runs a little on under the next, so no gap shows between the two.
-              y2a = h - ((z2 - up) * f) / fa + (last ? 0 : 0.5); y2b = h - ((z2 - up) * f) / fb + (last ? 0 : 0.5);
-            }
-            row = next;
-            if (!colour || mMax(y2a, y2b) <= 0 || mMin(y1a, y1b) >= H) continue;
-            var over = under ? 0 : 0.4;
-            if (mAbs(y1a - y1b) < 0.2 && mAbs(y2a - y2b) < 0.2) {
-              var y0 = clamp((y1a + y1b) / 2, 0, H);
-              see.push(["rect", r1(xa), r1(y0), r1(xb - xa + over), r1(clamp((y2a + y2b) / 2, 0, H) - y0), colour]);
-            } else see.push(["poly", colour, r1(xa), r1(y1a), r1(xb + over), r1(y1b), r1(xb + over), r1(y2b), r1(xa), r1(y2a)]);
+          var a = w.slid + j / p.w, b = mMin(1, a + 1 / p.w), A = at(a), B = at(b), xa = over(A), xb = over(B);
+          // Only what the rays saw of it.
+          if (a >= 1 || mMax(xa, xb) < w.first * 2 - 2 || mMin(xa, xb) > w.last * 2 + 4) continue;
+          var m = (a + b) / 2, hit = spotOf(w, at(m), w.side, m), d = (mMax(ahead(A), near) + mMax(ahead(B), near)) / 2, see = [], c = colourOf(hit), c3 = rgb(c), n = c3 ? p.h : 1;
+          if (!c || (!c3 && way < 0)) continue;
+          var on = c3 ? shining(hit.x, hit.y, w.side, from) : [];
+          // Each piece runs on a little at its far end: no gaps.
+          m = way > 0 ? (0.5 * (b - a)) / mMax(mAbs(xb - xa), 0.1) : 0;
+          if (ahead(A) > ahead(B)) A = at(a - m);
+          else B = at(b + m);
+          for (var row = 0; row < n; row++) {
+            var z1 = w.high * way * (1 - row / n), z2 = z1 - (w.high * way) / n, z = mAbs(z1 + z2) / 2;
+            if (c3) c = seen((p.at && p.at[row][j]) || c3, on, z, false, X ? 1 : 0.78, d) + (way < 0 ? hex2(shine * (1 - z / w.high)) : "");
+            if (way > 0 && row < n - 1) z2 -= (0.5 * d) / f;
+            flatPiece(see, c, [[A[0], A[1], z1], [B[0], B[1], z1], [B[0], B[1], z2], [A[0], A[1], z2]]);
           }
           left -= see.length;
-          if (see.length) list.push({ d: d, see: see });
+          list.push({ d: d, see: see });
         }
       }
     });
 
-    /** One square of the map at a height (the floor, the top of a wall), as it is on the board, cut off at the eye. */
-    function square(out, x, y, size, high, colour) {
-      var pts = [[x, y], [x + size, y], [x + size, y + size], [x, y + size]], shape = ["poly", colour], under = up - high;
-      for (var j = 0; j < 4; j++) {
-        var p = pts[j], q = pts[(j + 1) % 4], d = ahead(p[0], p[1]), e = ahead(q[0], q[1]), r = aside(p[0], p[1]);
-        if (d >= near) shape.push(r1(W / 2 + (r * f) / d), r1(h + (under * f) / d));
-        if (d >= near !== e >= near) shape.push(r1(W / 2 + ((r + ((aside(q[0], q[1]) - r) * (near - d)) / (e - d)) * f) / near), r1(h + (under * f) / near));
-      }
-      if (shape.length >= 8) out.push(shape);
+    /** A square of the floor or of a wall's top. */
+    function square(out, x, y, size, high, c, shade) {
+      var mx = x + size / 2, my = y + size / 2, x2 = x + size, y2 = y + size, c3 = rgb(c) || (Array.isArray(c) && c);
+      flatPiece(out, c3 ? seen(c3, shining(mx, my, "", 0), high, true, shade, ahead([mx, my])) : c, [[x, y, high], [x2, y, high], [x2, y2, high], [x, y2, high]]);
     }
-    // The flat tops of walls lower than the eye.
-    for (k in tops) if (Object.hasOwn(tops, k)) {
-      var w = tops[k], tx = (w.cx + 0.5) * s, ty = (w.cy + 0.5) * s, see = [];
-      var tc = typeof colours === "function" ? colours({ ch: w.ch, cx: w.cx, cy: w.cy, x: tx, y: ty, distance: dist(tx, ty, eye.x, eye.y), side: "", along: 0.5 }) : colours[w.ch] || "#7f88a8", t3 = rgb(tc);
-      light(t3 && lamps.length ? shining(tx, ty, "", 0) : [], w.high, true);
-      square(see, w.cx * s, w.cy * s, s, w.high, t3 ? seen(t3, 1.15, mMax(ahead(tx, ty), 0)) : tc);
-      // Right behind its own front, whatever way the tile is turned.
+    // The tops of walls lower than the eye, right behind their fronts.
+    Object.keys(tops).forEach(function (cell) {
+      var w = tops[cell], x = w.cx * s, y = w.cy * s, see = [];
+      square(see, x, y, s, w.high, colourOf(spotOf(w, [x + s / 2, y + s / 2], "", 0.5)), 1.15);
       list.push({ d: w.d + s * 0.01, see: see });
-    }
+    });
 
-    // ---- What stands among the walls, in the light of the lamps that see it ----
-    var dim = lit ? (amb[0] + amb[1] + amb[2]) / 3 : undefined;
-    (Array.isArray(o.things) ? o.things : []).forEach(function (t) {
-      var d = ahead(t.x, t.y);
+    listOf(o.things).forEach(function (t) {
+      var d = ahead([t.x, t.y]);
       if (!(d > 0) || (fog && d > fogEnd * 1.5)) return;
-      var by = lamps.length ? shining(t.x, t.y, "", 0).sort(function (a, b) {
-        return a.d2 - b.d2;
-      }).slice(0, 4).map(function (q) {
-        return lamp3(q.l.x, q.l.high, -q.l.y, q.l.colour, q.l.reach, q.l.power);
-      }) : [];
-      // In the dark the sun shines from under the floor, where nobody sees it.
-      list.push({ d: d, see: render(cam, [group(t.see, { x: t.x, z: -t.y })], { fog: o.fog, fogStart: fogStart, fogEnd: fogEnd, lamps: by, ambient: dim, light: lit ? [0, -1, 0] : undefined }) });
-      // Its lights in a floor that shines: drawn out downwards, the way a lamp is on a wet street.
-      if (shine) {
-        var glows = (Array.isArray(t.see) ? t.see : [t.see]).filter(function (g) {
-          return g && g.sprite && g.sprite.glow && !g.px;
-        });
-        if (glows.length && tileSees(map, eye.x, eye.y, t.x, t.y)) glows.forEach(function (g) {
-          var size = Number(g.sprite.glow) || 0, power = g.sprite.strength === undefined ? 1 : Number(g.sprite.strength) || 0;
-          list.push({ d: d, see: render(cam, [0, 1, 2, 3, 4].map(function (j) {
-            return sprite3(t.x + g.at[0], -g.at[1] - (j - 1.5) * size * 0.35, g.at[2] - t.y, { glow: size * 0.6, colour: g.sprite.colour, strength: power * shine * (0.55 - j * 0.08) });
-          }), { fog: o.fog, fogStart: fogStart, fogEnd: fogEnd }) });
-        });
-      }
-    });
-    list.sort(function (a, b) {
-      return b.d - a.d;
+      var by = shining(t.x, t.y, "", 0).sort(nearer).slice(0, 4).map(function (q) { var l = q.l; return lamp3(l.x, l.high, -l.y, l.colour, l.reach, l.power); });
+      // With lamps, kit.d3's sun goes under the floor.
+      list.push({ d: d, see: render(cam, [group(t.see, { x: t.x, z: -t.y })], extend(lit ? { lamps: by, ambient: (amb[0] + amb[1] + amb[2]) / 3, light: [0, -1, 0] } : {}, mist)) });
+      if (shine && tileSees(map, eye.x, eye.y, t.x, t.y)) [].concat(t.see).forEach(function (g) {
+        var glow = g && g.sprite && !g.px && Number(g.sprite.glow);
+        if (glow) list.push({ d: d, see: render(cam, [0, 1, 2, 3, 4].map(function (j) {
+          return sprite3(t.x + g.at[0], -g.at[1] - (j - 1.5) * glow * 0.35, g.at[2] - t.y, { glow: glow * 0.6, colour: g.sprite.colour, strength: num(g.sprite.strength, 1) * shine * (0.55 - j * 0.08) });
+        }), mist) });
+      });
     });
 
-    // ---- From the back to the front: the sky and what is in it, the floor, the walls and the things ----
     var out = [["grad", 0, 0, W, h, o.sky || "card", o.fog || o.sky || "card"]];
-    var stars = mMin(400, Math.floor(Number(o.stars) || 0));
-    for (i = 0; i < stars; i++) {
-      // Spread evenly over the sky, each always in its own place.
-      var turned = hash(i * 3 + 1) * Math.PI * 2 - eye.angle, rise = Math.asin(0.06 + hash(i * 3 + 2) * 0.9), bright = hash(i * 3 + 3);
-      if (mCos(turned) < 0.05) continue;
-      var sx = W / 2 + Math.tan(turned) * f, sy = h - (Math.tan(rise) / mCos(turned)) * f;
-      if (sx < 0 || sx > W || sy < 0) continue;
-      out.push(["circle", r1(sx), r1(sy), r1(0.4 + bright * bright * 0.7), "#ffffff" + HEX2[mRound((60 + bright * 170) * clamp(rise * 4, 0.2, 1))]]);
+    for (i = 0; i < mMin(400, num(o.stars, 0)); i++) {
+      var a = hash(i * 3 + 1) * Math.PI * 2, rise = Math.asin(0.06 + hash(i * 3 + 2) * 0.9), bright = hash(i * 3 + 3), p = [eye.x + mCos(a) * s, eye.y + mSin(a) * s];
+      var d = ahead(p), x = over(p), y = yAt(up + Math.tan(rise) * s, d);
+      if (d >= s * 0.05 && x >= 0 && x <= W && y >= 0) out.push(["circle", r1(x), r1(y), r1(0.4 + bright * bright * 0.7), "#ffffff" + hex2(((60 + bright * 170) * clamp(rise * 4, 0.2, 1)) / 255)]);
     }
-    (Array.isArray(o.far) ? o.far : []).forEach(function (t) {
-      var a = Number(t.angle) || 0;
-      out = out.concat(render(cam, [group(t.see, { x: eye.x + mCos(a) * 100, y: up + Math.tan(Number(t.high) || 0) * 100, z: -eye.y - mSin(a) * 100 })], { ambient: 1 }));
+    listOf(o.far).forEach(function (t) {
+      var a = num(t.angle, 0);
+      out.push.apply(out, render(cam, [group(t.see, { x: eye.x + mCos(a) * 100, y: up + Math.tan(num(t.high, 0)) * 100, z: -eye.y - mSin(a) * 100 })], { ambient: 1 }));
     });
     out.push(["grad", 0, h, W, H - h, o.fog || o.floor || "card2", o.floor || "card2"]);
-    ground.map(function (c) {
-      return { cx: c[0], cy: c[1], d: ahead((c[0] + 0.5) * s, (c[1] + 0.5) * s), see: typeof o.ground === "function" ? o.ground(c[2], c[0], c[1]) : Object.hasOwn(o.ground, c[2]) ? o.ground[c[2]] : "" };
-    }).sort(function (a, b) {
-      return b.d - a.d;
-    }).forEach(function (t) {
-      if (!t.see) return;
-      var x = t.cx * s, y = t.cy * s, pic = t.see.runs && t.see.w && t.see.h ? wallPicture(t.see) : null;
-      var c = pic ? pic[pic.length - 1].at[0][0] : rgb(t.see);
-      if (!c) return typeof t.see === "string" ? square(out, x, y, s, 0, t.see) : undefined;
-      // A picture, or the light of a lamp, cuts a tile into smaller squares, the nearer the smaller, over one of the
-      // middling colour: where two squares meet, that is what shows.
-      light(lamps.length ? shining(x + s / 2, y + s / 2, "", 0) : [], 0, true);
-      square(out, x, y, s, 0, seen(c, 1, mMax(t.d, 0)));
-      var cut = t.d > s * 5 ? 1 : t.d > s * 3 ? 2 : t.d > s * 1.7 ? 4 : pic ? 8 : 4, p = null;
-      if (cut === 1 || !(pic || lamps.length)) return;
-      if (pic) {
-        k = 0;
-        while (k < pic.length - 1 && mMax(pic[k].w, pic[k].h) > cut) k++;
-        p = pic[k];
-      }
-      var across = p ? mMax(p.w, p.h, lamps.length ? cut : 1) : cut, part = s / across;
-      for (var j = 0; j < across * across; j++) {
-        var row = Math.floor(j / across), px = x + (j % across) * part, py = y + row * part, mx = px + part / 2, my = py + part / 2, far = ahead(mx, my);
-        if (far < -part) continue;
-        light(lamps.length ? shining(mx, my, "", 0) : [], 0, true);
-        var dot = p ? p.at[Math.floor((row * p.h) / across)][Math.floor(((j % across) * p.w) / across)] : c;
-        if (dot) square(out, px, py, part, 0, seen(dot, 1, mMax(far, 0)));
+    ground.sort(further).forEach(function (t) {
+      var see = typeof o.ground === "function" ? o.ground(t.ch, t.cx, t.cy) : says(o.ground, t), pic = wallPicture(see), x = t.cx * s, y = t.cy * s, c = pic ? pic[pic.length - 1].at[0][0] : typeof see === "string" && see;
+      if (!c) return;
+      // A picture or a lamp cuts it into squares, the nearer the smaller, over its middling colour.
+      square(out, x, y, s, 0, c, 1);
+      var cut = t.d > s * 5 ? 1 : t.d > s * 3 ? 2 : t.d > s * 1.7 ? 4 : pic ? 8 : 4;
+      if (cut === 1 || !(pic || (lamps.length && rgb(c)))) return;
+      var p = pic ? pic.filter(function (q) { return mMax(q.w, q.h) <= cut; })[0] : { w: 1, h: 1, at: [[c]] }, n = mMax(p.w, p.h, lamps.length ? cut : 1), part = s / n;
+      for (var j = 0; j < n * n; j++) {
+        var row = floor(j / n), px = x + (j % n) * part, py = y + row * part, dot = p.at[floor((row * p.h) / n)][floor(((j % n) * p.w) / n)];
+        if (dot && ahead([px + part / 2, py + part / 2]) >= -part) square(out, px, py, part, 0, dot, 1);
       }
     });
-    list.forEach(function (x) {
-      for (var i = 0; i < x.see.length; i++) out.push(x.see[i]);
-    });
+    list.sort(further).forEach(function (q) { out.push.apply(out, q.see); });
     return out;
   }
 
