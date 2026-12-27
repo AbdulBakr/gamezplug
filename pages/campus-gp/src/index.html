@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Campus Grand Prix</title>
+<meta name="claude:search" content="A 3D racing game with electric Formula cars on a street circuit through the UNC Charlotte campus. Race five rivals over one to three laps or chase your own ghost in a time trial, manage battery and boost, pass the library tower, stadium, light rail station and lake, by day, at golden hour or at night. An unofficial prototype for the 49ers Racing EV team, similar to a Formula E arcade racer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>html,body,#game{margin:0;height:100%;overflow:hidden;background:#005035}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"><claude-share slot="share"></claude-share></div>
+<script type="module">
+import { mount } from "./js/game.js";
+mount(document.getElementById("game"), { fonts: [["Big Shoulders Display", "800", "url(fonts/shoulders-800.woff2)"], ["Barlow Semi Condensed", "500", "url(fonts/barlow-500.woff2)"], ["Barlow Semi Condensed", "600", "url(fonts/barlow-600.woff2)"]] });
+</script>
+</body>
+</html>

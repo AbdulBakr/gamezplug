@@ -1,0 +1,33 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "campus-gp",
+  "name": "Campus Grand Prix",
+  "summary": "Race electric formula cars in 3D on a street circuit through the UNC Charlotte campus, and spend your battery well.",
+  "description": "Take an electric formula car through a street circuit on the UNC Charlotte campus: past the stadium, the library tower, the lake and the light rail station. Race five rivals over one to three laps, or chase your own ghost in a time trial.\n\nBrake and lift to charge the battery, drive over the charge strips, tuck in behind a rival, then boost down the straights. Race by day, at golden hour or at night, from three cameras, and pick your livery and car number. An unofficial fan game with a shortened campus, not made or endorsed by the university. The full 3D race needs a browser with WebGL 2; elsewhere a simple street race plays instead.",
+  "category": "racing",
+  "tags": ["3d", "racing", "electric", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Finish ahead of five rivals. One lap takes about a minute.",
+    "controls": [
+      { "keys": "Left and Right, or A and D", "does": "Steer" },
+      { "keys": "Down or S", "does": "Brake and charge the battery" },
+      { "keys": "Space or Boost", "does": "Boost" },
+      { "keys": "C", "does": "Change camera" },
+      { "keys": "P or Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "The car accelerates by itself; you can turn that off in Settings.",
+      "The coloured line shows where to brake.",
+      "Pictures too slow or too plain? Settings has three graphics levels."
+    ]
+  },
+  "theme": "grove",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 2,
+  "art": { "cover": "cover.svg", "alt": "A green and gold electric formula car passing a red rival on a street circuit beside a brick campus building" },
+  "prompts": ["Let's play Campus Grand Prix", "Race an electric formula car in 3D"]
+}
