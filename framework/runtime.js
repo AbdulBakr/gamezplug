@@ -811,7 +811,9 @@
    * saved (what the game kept the last time, given to start), onSave(data) (called when state.save changes), data
    * (the game's data.txt), images ({ name: a data: address }: the game's pictures and the brand's), brand (whose game
    * this is: framework/README.md, "Whose game it is") and webgl: false (3D views are then painted as flat faces, as
-   * they are where a device has no WebGL).
+   * they are where a device has no WebGL). For a game that talks with the assistant (kit.chat): canAsk() says whether
+   * there is a chat to ask in, onAsk(ask) is called once for each question, and reply ({ keep, answer }) is an answer
+   * to go on from: the game starts by itself, once, with it.
    */
   function player(el, o) {
     o = o || {};
@@ -836,9 +838,11 @@
       picEls[n] = im;
     });
     /** What start gets as its third value: today, on the player's own calendar (o.day: a fixed day, for a preview). */
-    var info = function () {
-      return { day: Number.isInteger(o.day) ? o.day : dayNumber(new Date()) };
+    var info = function (chat) {
+      return { day: Number.isInteger(o.day) ? o.day : dayNumber(new Date()), chat: chat || { on: false, keep: null, answer: null } };
     };
+    // An answer from the chat is played once: Restart and Play again begin a new game.
+    var reply = o.reply && Array.isArray(o.reply.keep) ? { keep: o.reply.keep, answer: kit.chat.answer(o.reply.answer) } : null;
     var hasBot = typeof g.bot === "function";
     var first;
     try {
@@ -1397,12 +1401,14 @@
       var rand = seeded((Date.now() ^ (Math.random() * 4294967296)) >>> 0);
       var gs;
       try {
-        gs = g.start(rand, demo ? null : plain(saved), info());
+        var went = demo ? null : reply;
+        if (!demo) reply = null;
+        gs = g.start(rand, demo ? null : plain(saved), info({ on: Boolean(!demo && o.canAsk && o.canAsk()), keep: went ? went.keep : null, answer: went ? went.answer : null }));
       } catch (e) {
         return fail(e);
       }
       typed = "";
-      run = { on: true, paused: false, raf: 0, last: 0, acc: 0, slow: 0, status: "", shown: "", prog: "", heard: 0, kept: "", frames: 0, demo: demo, mem: {} };
+      run = { on: true, paused: false, raf: 0, last: 0, acc: 0, slow: 0, status: "", shown: "", prog: "", heard: 0, kept: "", frames: 0, demo: demo, mem: {}, asked: 0 };
       var me = run;
       pauseBtn.hidden = false;
       setPaused(false);
@@ -1452,6 +1458,10 @@
           }
           if (n === 5) me.acc = 0;
           playMusic(gs);
+          if (!me.demo && gs && gs.ask && gs.ask.n > me.asked) {
+            me.asked = gs.ask.n;
+            if (o.onAsk) o.onAsk(gs.ask);
+          }
           if (!me.demo && (++me.frames % 30 === 0 || (gs && gs.over))) keep(gs, me);
           paint(g.draw(gs), calm || !kit || !kit.fx ? null : kit.fx.shift(gs));
         } catch (e) {
@@ -1517,7 +1527,7 @@
 
     // o.demo: opened by "Watch a demo" (a button beside Play, or a host that asked for it): the bot begins at once.
     if (o.demo === true && hasBot) begin(true);
-    else if (o.autoplay) begin();
+    else if (o.autoplay || reply) begin();
     return {
       restart: begin,
       destroy: function () {
@@ -1561,5 +1571,5 @@
     }
   }
 
-  root.GamesRuntime = { instance: instance, svg: svg, seeded: seeded, player: player, hud: hud, escape: h, sounds: Object.keys(NOTES), saveMax: SAVE_MAX, dayNumber: dayNumber, brand: brand, version: 2.7 };
+  root.GamesRuntime = { instance: instance, svg: svg, seeded: seeded, player: player, hud: hud, escape: h, sounds: Object.keys(NOTES), saveMax: SAVE_MAX, dayNumber: dayNumber, brand: brand, version: 2.8 };
 })(typeof globalThis !== "undefined" ? globalThis : this);

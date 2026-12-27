@@ -73,11 +73,11 @@ for (const d of dirs) {
     console.log(`✗ ${d}`);
     for (const p of problems) console.log("  - " + p);
   } else {
-    const extras = { data: g.data ?? "", images: Object.keys(gameImages(g.images).images) };
+    const extras = { data: g.data ?? "", images: Object.keys(gameImages(g.images).images), chat: g.meta.chat ?? null };
     const r = playProblems(g.code, framework.kitJs, LIMITS.playSteps, extras).report;
     const b = botProblems(g.code, framework.kitJs, extras).report;
     const bytes = Object.values(g.images ?? {}).reduce((n, x) => n + x.length, 0);
-    console.log(`✓ ${d}  (a minute of play: ${r.games} games, best ${r.best}, at most ${r.shapes} shapes${r.triangles ? ` and ${r.triangles} triangles` : ""} a frame${r.faces ? `; at most ${r.faces} 3D faces asked for in a frame, ${r.culled} of them culled` : ""}${b ? `; its bot ${b.won ? "wins" : "ends"} with ${b.score} in ${b.steps} steps, ${b.wins} of ${b.seeds} seeds won` : "; no bot"}${extras.images.length ? `; ${extras.images.length} pictures, ${Math.round(bytes / 1024)} KB` : ""})`);
+    console.log(`✓ ${d}  (a minute of play: ${r.games} games, best ${r.best}, at most ${r.shapes} shapes${r.triangles ? ` and ${r.triangles} triangles` : ""} a frame${r.faces ? `; at most ${r.faces} 3D faces asked for in a frame, ${r.culled} of them culled` : ""}${b ? `; its bot ${b.won ? "wins" : "ends"} with ${b.score} in ${b.steps} steps, ${b.wins} of ${b.seeds} seeds won` : "; no bot"}${extras.chat ? `; ${r.asks ?? 0} questions to the assistant` : ""}${extras.images.length ? `; ${extras.images.length} pictures, ${Math.round(bytes / 1024)} KB` : ""})`);
   }
 }
 if (all) {

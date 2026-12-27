@@ -16,7 +16,7 @@ One of them per pull request. The five standard themes and five standard layouts
 The path from an idea to a game in the directory:
 
 1. **Start from a template.** `npm run new -- <id> --template arcade --category puzzle` (or `--template grid`, `3d`, `rover`, `three`, `platformer`, `rules`,
-   `story`, `board` or `word`). The
+   `story`, `board`, `word` or `chat`, a game the assistant plays with you). The
    id is the game's address: lowercase letters, digits and hyphens. The category is one of `action`, `adventure`,
    `arcade`, `puzzle`, `strategy`, `simulation`, `word`, `trivia`, `learning`, `casual`, `kids-and-family`, `music`,
    `sports`, `racing` and `card-and-board`; players filter the directory by it.
@@ -40,6 +40,7 @@ The path from an idea to a game in the directory:
 | Metadata | `game.json` has every required field, plain text only, an open license, a known theme, layout and category. |
 | Code | `game.js` starts with `function game(ctx) {`, is at most 48,000 characters, and uses none of: the page (`document`, `window`, ...), the network, timers, `eval` or `Function`, the clock (`Date`), `Math.random`, prototypes or constructors, template literals. |
 | Play | The game is played for a minute with made-up key presses (and taps and typed letters, if it asks for them), dark and light, on several days, restarting after each game over. It must not throw, stall (5 seconds for the minute) or draw anything but rect, circle, poly, line, text and its own pictures. |
+| Talking with the assistant | A game with a `chat` block asks only the questions in `game.json`, plays on from any answer, and plays without a chat too. |
 | Data and pictures | `data.txt` (optional) is plain text, at most 256,000 characters. `images/` (optional) holds at most 24 PNG, JPEG or WebP files, 256,000 bytes in all, each a real picture of its kind. |
 | Artwork | `cover.svg` is shapes, text, gradients and clip paths only: no scripts, event handlers, styles, outside links or images. |
 | Secrets | No secret-looking strings or key files anywhere in the pull request. |

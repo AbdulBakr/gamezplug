@@ -9,6 +9,7 @@
 //   GET  /                the directory, as the card shows it
 //   GET  /play/<id>       one game (?theme=<id>&layout=<id> to try a theme or layout on it, ?view=play to start on the board, &demo=1 with its demo playing,
 //                         ?brand=demo to play it as a host's branded game: framework/README.md, "Whose game it is")
+//   GET  /chat/<id>       a practice chat: the game in its plug-in's card, and you answer it as the assistant would
 //   POST /mcp             the directory plug-in (every game)
 //   POST /plugin/<id>     one game as a plug-in of its own
 //   GET  /health          ok
@@ -20,6 +21,7 @@ import { deflateSync } from "node:zlib";
 import { bundle } from "../framework/catalog.js";
 import { cardHtml } from "../framework/card.js";
 import { createServer } from "../framework/mcp.js";
+import { chatPage } from "./chat-page.js";
 
 // The made-up brand of ?brand=demo: whose game it is, as a host hands it over. Its pictures are made here, as small PNG
 // marks, so the demo loads nothing from anywhere. Every name is fiction.
@@ -100,6 +102,10 @@ http(async (req, res) => {
       const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
       return send(res, 200, html, "text/html; charset=utf-8");
     }
+    if (req.method === "GET" && url.pathname.startsWith("/chat/")) {
+      const g = load().games.find((x) => x.id === url.pathname.slice(6));
+      return g ? send(res, 200, chatPage(g), "text/html; charset=utf-8") : send(res, 404, "No such game (or it fails its checks: see the terminal).", "text/plain");
+    }
     if (req.method === "POST" && (url.pathname === "/mcp" || url.pathname.startsWith("/plugin/"))) {
       const b = load();
       const id = url.pathname.startsWith("/plugin/") ? url.pathname.slice(8) : "";
@@ -127,6 +133,7 @@ http(async (req, res) => {
   }
 }).listen(port, () => {
   console.log(`Games on http://localhost:${port}${only ? ` (only ${only})` : ""}`);
+  console.log(`  practice chat      http://localhost:${port}/chat/<id>`);
   console.log(`  directory plug-in  POST http://localhost:${port}/mcp`);
   console.log(`  one game           POST http://localhost:${port}/plugin/<id>`);
 });

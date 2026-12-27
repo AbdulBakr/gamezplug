@@ -3739,8 +3739,111 @@
     return out.join("\n");
   }
 
+  // ---- Chat: a game that plays with the assistant in the chat (2.9) ----
+  // The game asks (kit.chat.ask), the card writes the question into the chat from a template in game.json, and the
+  // assistant answers with the plug-in's answer_game tool. The answer opens a new card, so what the game must know to
+  // go on travels as a code: a short list of whole numbers (kit.chat.pack), which start gets back as info.chat.keep
+  // beside info.chat.answer. No server holds a game. framework/README.md, "Games that talk with the assistant".
+  var CHAT_ABC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // Crockford's base 32: no I, L, O or U to misread
+  var CHAT_MAX = { numbers: 16, number: 1e12, list: 36, value: 24, text: 700 };
+  // A value a game may put in a question: a number, or a few letters and digits. The sentences are in game.json, where a
+  // reviewer reads them, so a game cannot write the assistant a message of its own while it runs.
+  var CHAT_VALUE = /^[A-Za-z0-9][A-Za-z0-9 '-]{0,23}$/;
+  /** Two characters that a mistyped code almost never matches. mcp.js (chatCodeOk) checks a code the same way. */
+  function chatSum(t) {
+    var a = 7;
+    for (var i = 0; i < t.length; i++) a = (a * 33 + CHAT_ABC.indexOf(t.charAt(i)) + 1) % 1021;
+    return CHAT_ABC.charAt(a >> 5) + CHAT_ABC.charAt(a & 31);
+  }
+  /** Whole numbers from 0 (at most 16) as a code such as "3K7Q-0M2X-9A"; "" when they cannot be packed. */
+  function chatPack(numbers) {
+    if (!Array.isArray(numbers) || !numbers.length || numbers.length > CHAT_MAX.numbers) return "";
+    var t = "";
+    for (var i = 0; i < numbers.length; i++) {
+      var n = numbers[i];
+      if (typeof n !== "number" || n < 0 || n > CHAT_MAX.number || Math.floor(n) !== n) return "";
+      do {
+        var low = n % 16;
+        n = (n - low) / 16;
+        t += CHAT_ABC.charAt(low + (n > 0 ? 16 : 0));
+      } while (n > 0);
+    }
+    return (t + chatSum(t)).replace(/(.{4})(?=.)/g, "$1-");
+  }
+  /** The numbers of a code, or null when it is not one (a character lost, changed or swapped). */
+  function chatUnpack(code) {
+    var t = String(code === undefined || code === null ? "" : code).slice(0, 300).toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[\s-]/g, "");
+    if (!/^[0-9A-HJKMNP-TV-Z]{3,260}$/.test(t) || chatSum(t.slice(0, -2)) !== t.slice(-2)) return null;
+    var out = [], n = 0, unit = 1;
+    for (var i = 0; i < t.length - 2; i++) {
+      var v = CHAT_ABC.indexOf(t.charAt(i));
+      n += (v % 16) * unit;
+      unit *= 16;
+      if (v < 16) {
+        out.push(n);
+        n = 0;
+        unit = 1;
+      }
+    }
+    return unit === 1 && out.length <= CHAT_MAX.numbers && out.every(function (x) { return x <= CHAT_MAX.number; }) ? out : null;
+  }
+  /**
+   * Asks the assistant. `name` is one of the questions in game.json (chat.asks), `values` fill its {places}, and `keep`
+   * is what start needs to go on once the answer comes. The card sends it once; ask again to send it again.
+   */
+  function chatAsk(s, name, values, keep) {
+    s.ask = { n: ((s.ask && s.ask.n) || 0) + 1, name: String(name), values: values || {}, keep: keep || [] };
+    return s;
+  }
+  /** What is wrong with a question, given the game's chat block in game.json; "" when the card can send it. */
+  function chatProblem(ask, spec) {
+    if (!spec || !spec.asks) return "asks the assistant, but game.json has no chat block";
+    if (!ask || typeof ask !== "object" || !Object.prototype.hasOwnProperty.call(spec.asks, ask.name)) return "asks \"" + String(ask && ask.name).slice(0, 40) + "\", which is not in chat.asks of game.json";
+    if (!chatPack(ask.keep)) return "asks \"" + ask.name + "\" without 1 to 16 whole numbers to keep";
+    var bad = "";
+    chatPlaces(spec.asks[ask.name]).forEach(function (k) {
+      var v = Object.prototype.hasOwnProperty.call(ask.values, k) ? ask.values[k] : undefined;
+      var list = Array.isArray(v) ? v : [v];
+      if (list.length > CHAT_MAX.list) bad = bad || "gives {" + k + "} more than " + CHAT_MAX.list + " values";
+      list.forEach(function (x) {
+        if (typeof x === "number" ? !isFinite(x) : typeof x !== "string" || !CHAT_VALUE.test(x)) bad = bad || "gives {" + k + "} a value that is not a number or up to " + CHAT_MAX.value + " letters, digits, spaces, ' and -";
+      });
+    });
+    return bad;
+  }
+  function chatPlaces(template) {
+    return (String(template).match(/\{[a-z][a-zA-Z0-9]*\}/g) || []).map(function (x) { return x.slice(1, -1); });
+  }
+  /** The question as the assistant reads it: the template with its places filled; an empty list reads "none". */
+  function chatText(ask, spec) {
+    if (chatProblem(ask, spec)) return "";
+    return String(spec.asks[ask.name]).replace(/\{([a-z][a-zA-Z0-9]*)\}/g, function (_, k) {
+      var v = ask.values[k];
+      return Array.isArray(v) ? v.join(", ") || "none" : String(v);
+    });
+  }
+  /**
+   * An answer as a game gets it, whatever came in: { picks: [text], word: "", number: null, say: "" }, each short and
+   * without control characters. What it says is still the assistant's: look a pick up on the board, never trust it.
+   */
+  function chatAnswer(v) {
+    v = v && typeof v === "object" ? v : {};
+    var t = function (x, n) { return typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : ""; };
+    var num = v.number === null || v.number === undefined || v.number === "" ? NaN : Number(v.number);
+    return { picks: (Array.isArray(v.picks) ? v.picks : []).slice(0, 12).map(function (x) { return t(x, 40); }).filter(Boolean), word: t(v.word, 40), number: isFinite(num) ? num : null, say: t(v.say, 160) };
+  }
+  /** Where a pick is in a list of names, forgiving capitals, spaces and marks; -1 when it is not there. */
+  function chatFind(names, pick) {
+    var plain = function (x) { return String(x).toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+    var p = plain(pick);
+    for (var i = 0; p && i < names.length; i++) if (plain(names[i]) === p) return i;
+    return -1;
+  }
+  var chat = Object.freeze({ ask: chatAsk, find: chatFind, pack: chatPack, unpack: chatUnpack, answer: chatAnswer, problem: chatProblem, text: chatText });
+
   var kit = {
-    version: 2.8,
+    version: 2.9,
+    chat: chat,
     days: days,
     words: wordSet,
     part: dataPart,

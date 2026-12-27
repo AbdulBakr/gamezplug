@@ -59,6 +59,28 @@
       }
     },
     "prompts": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 80 }, "description": "What a person might type in the chat to start this game." },
+    "chat": {
+      "type": "object",
+      "description": "For a game that plays with the assistant in the chat (kit.chat). Every sentence the assistant reads is here; the running game only fills the {places}.",
+      "required": ["role", "asks", "answer"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "type": "string", "minLength": 20, "maxLength": 700, "description": "Who the assistant is in the game, and the rules it plays by." },
+        "asks": { "type": "object", "minProperties": 1, "maxProperties": 4, "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{0,23}$" }, "additionalProperties": { "type": "string", "minLength": 5, "maxLength": 400 }, "description": "The questions the game may ask, by name. {place} is filled from the values of kit.chat.ask." },
+        "answer": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "description": "What the assistant answers with.",
+          "properties": {
+            "picks": { "type": "object", "required": ["about", "max"], "additionalProperties": false, "properties": { "about": { "type": "string", "minLength": 5, "maxLength": 200 }, "max": { "type": "integer", "minimum": 1, "maximum": 12 } } },
+            "word": { "type": "object", "required": ["about"], "additionalProperties": false, "properties": { "about": { "type": "string", "minLength": 5, "maxLength": 200 } } },
+            "number": { "type": "object", "required": ["about", "min", "max"], "additionalProperties": false, "properties": { "about": { "type": "string", "minLength": 5, "maxLength": 200 }, "min": { "type": "integer" }, "max": { "type": "integer" } } },
+            "say": { "type": "object", "required": ["about"], "additionalProperties": false, "properties": { "about": { "type": "string", "minLength": 5, "maxLength": 200 } } }
+          }
+        }
+      }
+    },
     "origin": { "type": "string", "maxLength": 200, "description": "Where the game came from, when it was moved here from another project." }
   }
 }
