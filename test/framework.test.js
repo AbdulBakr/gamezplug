@@ -11,7 +11,7 @@ import { bundle, pluginProblems, readFramework } from "../framework/catalog.js";
 import { LAYOUTS, LIMITS, checkCommunityTheme, layoutRenderProblems, codeProblems, layoutProblems, metaProblems, playProblems, themeImageProblems, themeProblems } from "../framework/check.js";
 import { svgProblems } from "../framework/svg.js";
 import { chatCodeOk, createServer } from "../framework/mcp.js";
-import { PAGE_GAMES, cardData, cardHtml, challengeCode, gameJs, gameVersion, hasBot, layoutCss, styleCss, takesChallenge, themeCss } from "../framework/card.js";
+import { PAGE_GAMES, cardData, cardHtml, challengeCode, gameJs, gameVersion, hasBot, layoutCss, styleCss, takesChallenge, takesRooms, themeCss } from "../framework/card.js";
 
 const root = resolve(import.meta.dirname, "..");
 const { kitJs } = readFramework(root);
@@ -2421,4 +2421,14 @@ test("full screen: a page game is told what the host's own controls cover, and o
   // It wins over the env() values each page sets on its :host.
   assert.match(readFileSync(resolve(root, "framework/card-ui.css"), "utf8"), /\.page-full \.pagegame \{[^}]*--b: var\(--safe-bottom, 0px\);/);
   for (const id of Object.keys(PAGE_GAMES)) assert.match(readFileSync(resolve(root, `pages/${id}/src/js/ui.js`), "utf8"), /:host\s*\{[^}]*--b:\s*env\(safe-area-inset-bottom/, id);
+});
+
+test("live rooms: only a game that asks may connect, only to the room server, and only when there is one", async () => {
+  const b = bundle(root), at = "wss://rooms.example.com", get = (id) => b.games.find((g) => g.id === id), live = get("campus-gp"), other = get("canyon-glide-2");
+  assert.equal(takesRooms(live), true); assert.equal(takesRooms(other), false); assert.equal(takesRooms({ ...live, id: "not-a-page" }), false);
+  const reach = (g, opts) => /connect-src ([^;]*);/.exec(cardHtml(b, { host: "web", games: [g], single: true, ...opts }))[1];
+  assert.equal(reach(live, { rooms: at }), at); assert.equal(reach(other, { rooms: at }), "'none'"); assert.equal(reach(live, {}), "'none'");
+  for (const bad of ["https://rooms.example.com", "ws://rooms.example.com", at + "/x", at + "; script-src *"]) assert.equal(reach(live, { rooms: bad }), "'none'");
+  const domains = async (opts) => { const s = createServer(b, opts), ask = async (method, params = {}) => (await s.handle({ jsonrpc: "2.0", id: 1, method, params })).body.result; const { resources } = await ask("resources/list"); const { contents } = await ask("resources/read", { uri: resources[0].uri }); return [contents[0]._meta.ui.csp.connectDomains, contents[0]._meta["openai/widgetCSP"]?.connect_domains]; };
+  assert.deepEqual((await domains({ kind: "game", gameId: "campus-gp", rooms: at }))[0], [at]); assert.deepEqual((await domains({ kind: "game", gameId: "canyon-glide-2", rooms: at }))[0], []); assert.deepEqual((await domains({ kind: "game", gameId: "campus-gp" }))[0], []);
 });

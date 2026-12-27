@@ -13,7 +13,7 @@ const ID = /^[a-z][a-z0-9-]{1,39}$/;
  * data.txt that was reviewed, so neither a contribution nor a change to a game folder alone can bring page code in.
  */
 export const PAGE_GAMES = {
-  "campus-gp": "3bf22de75958157802c92e7723de1ca09c74554f4d286db989288a3acdeeb3e8",
+  "campus-gp": "46aa97280e9d6dfccebe46d38eaf53c113079b20af4f8f5151753c3c33bfdda7",
   "canyon-glide-2": "800cb608db7b200dfcd5db03b8a38f7d34ff30843155235de1ffd16eb5bbb7ef",
   "coral": "0a2728b48dda186aca98bb6d5468f9d3a065d2a2f2d6f4f8bb6da174e5239adc",
   "doha-summit-run": "fcd9b5d80a8615db942ac509ebfcc25f28423007a6e18fd9062bf64136899e59",
@@ -278,6 +278,26 @@ export function gameJs(g) {
     (Object.keys(pics).length ? `GAME_IMAGES[${json(g.id)}] = ${json(pics)};\n` : "")
   );
 }
+/**
+ * Where the rooms of a live game are (framework/README.md, "Live rooms"), from a server's option `rooms`: a wss://
+ * address with no path or query (ws:// only on this computer). Null without, and no game is then offered rooms.
+ */
+export function roomsTarget(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const here = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  if (!(u.protocol === "wss:" || (u.protocol === "ws:" && here)) || u.pathname !== "/" || u.search || u.hash || u.username || u.password) return null;
+  return u.origin;
+}
+/** A room's code as a player types it, or "". Five letters, no vowels (rooms/src/room.js). */
+export const roomCode = (v) => (typeof v === "string" && /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : "");
+/** Whether a game may open rooms: only a page game that says so in game.json. */
+export const takesRooms = (g) => g.rooms === true && Object.hasOwn(PAGE_GAMES, g.id);
+
 /** What a game's address carries as ?v=, so that a changed game is a new address and the old one can be kept for good. */
 export const gameVersion = (g) => hash(gameJs(g));
 
@@ -299,6 +319,7 @@ export function gamesTarget(url) {
 /** The catalog as the card reads it: no code, covers as data: addresses. */
 export function cardData(bundle, opts = {}) {
   const load = gamesTarget(opts.gamesUrl);
+  const rooms = roomsTarget(opts.rooms);
   const games = (opts.games ?? bundle.games).map((g) => ({
     id: g.id, name: g.name, summary: g.summary, description: g.description, category: g.category, tags: g.tags,
     author: { name: g.author.name }, version: g.version, instructions: g.instructions, theme: g.theme, layout: g.layout,
@@ -310,7 +331,7 @@ export function cardData(bundle, opts = {}) {
     // A game that talks with the assistant: the questions it may ask (game.json chat).
     ...(g.chat ? { chat: { asks: g.chat.asks } } : {}),
     // A page game (PAGE_GAMES): the card runs the page in its data.txt, and game.js only where it cannot.
-    ...(Object.hasOwn(PAGE_GAMES, g.id) && /^gamezplug-page 1 /.test(g.data ?? "") ? { page: true, ...(g.challenge === true ? { challenge: true } : {}) } : {}),
+    ...(Object.hasOwn(PAGE_GAMES, g.id) && /^gamezplug-page 1 /.test(g.data ?? "") ? { page: true, ...(g.challenge === true ? { challenge: true } : {}), ...(rooms && takesRooms(g) ? { rooms: true } : {}) } : {}),
   }));
   const ids = new Set(games.map((g) => g.id));
   return {
@@ -326,6 +347,8 @@ export function cardData(bundle, opts = {}) {
     themes: themeParts(bundle.themes ?? [], games),
     start: opts.start ?? null,
     load,
+    rooms: games.some((g) => g.rooms) ? rooms : null,
+    roomLink: typeof opts.roomLink === "string" && /^https?:\/\/[^\s"<>]+$/.test(opts.roomLink) ? opts.roomLink : "",
     crash: crashTarget(opts.crash, bundle.commit),
   };
 }
@@ -352,6 +375,8 @@ export function crashTarget(crash, commit) {
  * directory), host ("chat" or "web"), mode (the web's light or dark), start ({ view, game }), siteName, siteUrl, plugins,
  * crash ({ url, test }: where the card reports its own errors; see crashTarget).
  * gamesUrl (see gamesTarget): the card then holds no game, and loads each one from there when the player opens it.
+ * rooms (see roomsTarget): the room server of the games that race live, the one address the card may then connect to;
+ * roomLink: the page that opens this game, to which a room's code is added (?room=<code>) for an invitation.
  * brand and brandImages ({ name: data: address }): whose game it is, handed to the player as ctx.brand (framework/README.md).
  */
 export function cardHtml(bundle, opts = {}) {
@@ -363,7 +388,7 @@ export function cardHtml(bundle, opts = {}) {
   const brandJs = opts.brand && typeof opts.brand === "object" ? `var GAME_BRAND = ${json(opts.brand)};\n` : "";
   const brandPics = Object.fromEntries(Object.entries(opts.brandImages ?? {}).filter(([n, v]) => /^[a-z0-9-]{1,32}$/.test(n) && PICTURE.test(v)));
   const f = bundle.framework;
-  const csp = opts.host === "web" ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">` : "";
+  const csp = opts.host === "web" ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src ${data.rooms ?? "'none'"}; frame-src 'none'; form-action 'none'; base-uri 'none'">` : "";
   return `<!doctype html>
 <html lang="en" data-mode="${data.mode === "light" ? "light" : "dark"}">
 <head>

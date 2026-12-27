@@ -535,6 +535,34 @@
     var max = window.openai ? Number(window.openai.maxHeight) : 0;
     return max > 0 ? Math.min(max, window.innerHeight || max) : window.innerHeight;
   }
+  // Live rooms (framework/README.md): a game that has them gets a line to its room, and never the address. What comes
+  // over it was sent by strangers: the game checks every value.
+  function roomsFor(g) {
+    if (!D.rooms || !g.rooms || typeof WebSocket !== "function") return null;
+    return {
+      code: roomOf(D.start && D.start.room),
+      link: function (code) { return D.roomLink && roomOf(code) ? D.roomLink + (D.roomLink.indexOf("?") < 0 ? "?" : "&") + "room=" + roomOf(code) : ""; },
+      open: function (code, on) {
+        var ws = new WebSocket(D.rooms + "/" + g.id + "/" + (roomOf(code) || "new"));
+        ws.onopen = function () { on.open(); };
+        ws.onmessage = function (e) {
+          var m = null;
+          if (typeof e.data !== "string" || e.data.length > 20000) return;
+          try { m = JSON.parse(e.data); } catch (x) { return; }
+          if (m && typeof m === "object") on.message(m);
+        };
+        ws.onclose = function () { on.close(); };
+        return {
+          send: function (m) { if (ws.readyState === 1) ws.send(JSON.stringify(m)); },
+          close: function () { ws.close(); },
+        };
+      },
+    };
+  }
+  function roomOf(v) {
+    var c = typeof v === "string" ? v.trim().toUpperCase() : "";
+    return /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/.test(c) ? c : "";
+  }
   function pagePlayer(g) {
     app.innerHTML = '<div class="pagegame" aria-live="off"></div>';
     var box = app.firstChild, live = null, gone = false, full = null;
@@ -574,6 +602,7 @@
         } : null,
         failed: failed,
         challenge: state.challenge || null,
+        rooms: roomsFor(g),
         // Whose game it is (framework/README.md), as other games get it in ctx.brand, and the host's pictures by name.
         brand: typeof GAME_BRAND !== "undefined" ? GAME_BRAND : null,
         pictures: typeof GAME_BRAND_IMAGES !== "undefined" ? GAME_BRAND_IMAGES : null,

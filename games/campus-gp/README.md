@@ -6,6 +6,10 @@ laps, a battery to charge and spend, day, evening, night and rain, and three cam
 - **Challenges.** A best lap becomes a code of about 160 characters (`dare.js`) that a friend can paste into the game or
   give to the chat, and race as a ghost ([Challenges](../../framework/README.md#challenges)). It holds the lap, the car
   number and the livery, and nothing about the player.
+- **Race friends.** Two to six people race live in a room with a five letter code
+  ([Live rooms](../../framework/README.md#live-rooms)): one start for all, computer cars in the empty places, one list of
+  results. Cars pass through each other, since no two screens can agree on a touch. A player gives a name and nothing
+  else, and there is no chat (`live.js`, `lobby.js`). The button shows only where a room server is connected.
 - **Competition weekend.** Acceleration, autocross, endurance and efficiency, with Formula SAE's points and the shape of
   its scoring (`weekend.js`). The distances, the reference times and the other teams' points are the game's own.
 - **Setup.** Wings, gearing, battery and regen braking (`drive.js`), each with a cost, so the best car differs by event.

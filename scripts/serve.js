@@ -5,10 +5,12 @@
 //   npm run dev                                  http://localhost:8787
 //   npm run dev -- --port 3001
 //   npm run dev -- --game my-game                only that game (a standalone plug-in of your own)
+//   npm run dev -- --rooms ws://localhost:8788   where live rooms are: that is where `npm run dev` in rooms/ puts them
 //
 //   GET  /                the directory, as the card shows it
 //   GET  /play/<id>       one game (?theme=<id>&layout=<id> to try a theme or layout on it, ?view=play to start on the board, &demo=1 with its demo playing,
 //                         ?view=play&challenge=<code> to open a game that takes one with another player's challenge,
+//                         ?view=play&room=<code> to open a live game at a friend's room,
 //                         ?brand=demo to play it as a host's branded game: framework/README.md, "Whose game it is")
 //   GET  /chat/<id>       a practice chat: the game in its plug-in's card, and you answer it as the assistant would
 //   POST /mcp             the directory plug-in (every game)
@@ -21,7 +23,7 @@ import { createServer as http } from "node:http";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import { bundle } from "../framework/catalog.js";
-import { cardHtml, challengeCode, gameJs, takesChallenge } from "../framework/card.js";
+import { cardHtml, challengeCode, gameJs, roomCode, takesChallenge, takesRooms } from "../framework/card.js";
 import { createServer } from "../framework/mcp.js";
 import { chatPage } from "./chat-page.js";
 
@@ -73,6 +75,7 @@ const arg = (name, dflt) => {
 };
 const port = Number(arg("--port", process.env.PORT || 8787));
 const only = arg("--game", "");
+const rooms = arg("--rooms", "ws://localhost:8788");
 
 function load() {
   const b = bundle(root);
@@ -102,7 +105,7 @@ http(async (req, res) => {
       const layout = url.searchParams.get("layout");
       const g = found && { ...found, ...(theme && b.themes.some((t) => t.id === theme) ? { theme } : {}), ...(layout && b.layouts.some((l) => l.id === layout) ? { layout } : {}) };
       const view = url.searchParams.get("view") === "play" ? "play" : "detail", branded = url.searchParams.get("brand") === "demo";
-      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}), ...(view === "play" && takesChallenge(g) && challengeCode(url.searchParams.get("challenge")) ? { challenge: challengeCode(url.searchParams.get("challenge")) } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
+      const html = cardHtml(b, { host: "web", games: g ? [g] : undefined, single: Boolean(g), start: g ? { view, game: g.id, ...(view === "play" && url.searchParams.get("demo") === "1" ? { demo: true } : {}), ...(view === "play" && takesChallenge(g) && challengeCode(url.searchParams.get("challenge")) ? { challenge: challengeCode(url.searchParams.get("challenge")) } : {}), ...(view === "play" && takesRooms(g) && roomCode(url.searchParams.get("room")) ? { room: roomCode(url.searchParams.get("room")) } : {}) } : null, mode: url.searchParams.get("mode") === "light" ? "light" : "dark", siteName: "Games (local)", siteUrl: "", rooms, roomLink: g ? `${origin}/play/${g.id}?view=play` : undefined, siteTheme: g?.theme, brand: branded ? DEMO_BRAND : undefined, brandImages: branded ? DEMO_IMAGES : undefined });
       return send(res, 200, html, "text/html; charset=utf-8");
     }
     if (req.method === "GET" && /^\/game\/[a-z][a-z0-9-]{1,39}\.js$/.test(url.pathname)) {
@@ -117,7 +120,7 @@ http(async (req, res) => {
       const b = load();
       const id = url.pathname.startsWith("/plugin/") ? url.pathname.slice(8) : "";
       if (id && !b.games.some((g) => g.id === id)) return send(res, 404, JSON.stringify({ error: "Unknown game" }));
-      const server = createServer(b, id ? { kind: "game", gameId: id, siteName: "Games (local)" } : { kind: "directory", siteName: "Games (local)", pluginUrl: (g) => `${origin}/plugin/${g}`, gamesUrl: `${origin}/game`, log: (e) => console.log(JSON.stringify(e)) });
+      const server = createServer(b, id ? { kind: "game", gameId: id, siteName: "Games (local)", rooms } : { kind: "directory", siteName: "Games (local)", pluginUrl: (g) => `${origin}/plugin/${g}`, gamesUrl: `${origin}/game`, rooms, log: (e) => console.log(JSON.stringify(e)) });
       let raw = "";
       for await (const chunk of req) {
         raw += chunk;

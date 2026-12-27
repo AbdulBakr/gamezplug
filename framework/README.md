@@ -719,7 +719,8 @@ control. The framework can run such a game as a **page of its own** in the same 
   and the host's pictures as data URLs by name. Text and colours in them come from the host: check them and never write
   them as HTML.
 - `page.challenge` is a code another player shared, or null (below).
-- The card's frame stays as sealed as it is for every game: no network, no storage, nothing loaded from outside. Fonts
+- `page.rooms` is the way to other players, or null ("Live rooms").
+- The card's frame stays as sealed as it is for every game: no network (but for "Live rooms"), no storage, nothing loaded from outside. Fonts
   and pictures must be inside the script.
 - `game.js` is still there and passes every check. It is what plays where the browser has no WebGL 2 or the page stops as
   it starts, so it should say so and still be a game. It gets `""` as `ctx.data`.
@@ -746,6 +747,29 @@ seed) into a short **challenge code**, and starts from the code it is given.
   that cannot be read must say so and leave the game playable. Offer a box to paste one in as well, for hosts that
   hand over none.
 - A code is only as honest as its sender. It is for play between people, not for a ranking or a prize.
+
+### Live rooms
+
+A page game can let two to six people play at the same moment, in a room with a five letter code. A small server passes
+their messages on; it is in [rooms/](../rooms/), which says how to run it and put it online.
+
+- Say so in `game.json`: `"rooms": true`, and name the game in `GAMES` in `rooms/wrangler.jsonc`. Only page games can.
+- The server that makes the card says where the rooms are: `rooms: "wss://..."` for `cardHtml` and `createServer`, or
+  `npm run dev -- --rooms ws://localhost:8788` here (the default). The card may then connect to that one address and no
+  other, and only the card of a game that asks for it. Without it `page.rooms` is null: hide the button, and let the game
+  be whole without it.
+- `page.rooms.open(code, { open, message, close })` connects to the room with that code, or to a new one for `""`, and
+  returns `{ send(object), close() }`. `message` gets an object. The messages are listed at the top of
+  [room.js](../rooms/src/room.js); the room keeps the clock, the seats, the host and the results, and knows nothing about
+  the game.
+- `page.rooms.code` is the room the page was opened for (`?view=play&room=<code>`), and `page.rooms.link(code)` the
+  address that opens it, or `""` where there is none (`roomLink`).
+- Every message was sent by a stranger's page. Check every number, cut every name short, and write names with
+  `textContent`. There is no chat between players, and there should be none.
+- A phone loses its signal: a player's seat is kept for 20 seconds, so connect again with the key the room gave. Ask
+  `{"t":"b"}` now and then; a browser can take many seconds to notice a dead line by itself.
+- Each page moves its own player and says where it is about ten times a second (25 messages a second is the most).
+  Draw the others where they must be by now, not where they were. One page, the host's, moves what belongs to nobody.
 
 ## Games that talk with the assistant
 
