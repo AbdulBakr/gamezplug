@@ -723,8 +723,14 @@ control. The framework can run such a game as a **page of its own** in the same 
   and pictures must be inside the script.
 - `game.js` is still there and passes every check. It is what plays where the browser has no WebGL 2 or the page stops as
   it starts, so it should say so and still be a game. It gets `""` as `ctx.data`.
-- The directory card carries the page like any other data, so each page game makes every directory card up to 1 MB
-  larger. The script is unpacked and run only when the game is opened.
+- In full screen the host's own controls lie over the frame: ChatGPT's message box at the bottom, its close button at the
+  top right, and tabs under the message box in its Android app. Let the picture fill the frame and keep every button and
+  reading inside the space that is left: put `--t`, `--r`, `--b` and `--l` on `:host` as
+  `env(safe-area-inset-top, 0px)` and so on, and add them to the distance from each edge (`bottom: calc(24px + var(--b))`).
+  In full screen the card sets the four to what the host covers.
+- On the platform the page is loaded when the player opens the game. A directory card without `gamesUrl` carries the page
+  like any other data, so each page game makes that card up to 1 MB larger. The script is unpacked and run only when the
+  game is opened.
 
 ### Challenges
 

@@ -7,7 +7,7 @@
   "category": "simulation",
   "tags": ["3d", "open-world", "driving", "beach", "keyboard", "touch"],
   "author": { "name": "Kyron-k7", "github": "Kyron-k7", "url": "https://github.com/Kyron-k7/Coral" },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "instructions": {
     "goal": "Explore the coast your own way, or finish the beach day.",

@@ -15,7 +15,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-l
 .scr{position:absolute;inset:0;display:none;pointer-events:none;padding:calc(20px + var(--t)) calc(24px + var(--r)) calc(24px + var(--b)) calc(24px + var(--l))}.scr button,.scr a{pointer-events:auto}
 #load{position:absolute;inset:0;z-index:9;display:grid;place-content:center;text-align:center;gap:10px;padding:24px;background:var(--ink)}
 [data-state=menu] #menu,[data-state=run] #hud,[data-state=pause] #paused,[data-state=over] #over,[data-state=win] #over{display:flex}
-#menu{flex-direction:column;justify-content:space-between;background:linear-gradient(90deg,#0f2744d9,#0f274480 34%,#0f274400 58%)}
+#menu{flex-direction:column;justify-content:space-between;overflow-y:auto;pointer-events:auto;background:linear-gradient(90deg,#0f2744d9,#0f274480 34%,#0f274400 58%)}
 #menu header p{max-width:31ch;font-size:19px;margin-top:16px}.foot{display:grid;gap:14px;justify-items:start}
 #runners{display:flex;gap:8px}#runners button{display:flex;align-items:center;gap:8px;background:#0f2744;border-radius:14px;padding:8px 16px 8px 10px}#runners svg{width:32px;height:32px;padding:5px;border-radius:9px;background:var(--c);color:var(--ink)}#runners [aria-pressed=true]{background:#fff;color:var(--ink)}
 .acts{display:flex;gap:10px;flex-wrap:wrap}.acts span{display:block;font:500 13px/1.2 "Public Sans",sans-serif}.acts span:empty{display:none}.acts .go{min-height:64px}
