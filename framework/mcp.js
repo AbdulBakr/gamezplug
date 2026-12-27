@@ -39,6 +39,16 @@ export function hash(text) {
   return (h >>> 0).toString(36);
 }
 
+const CODE_ABC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** Whether a code is one a game made (kit.js chatPack): its last two characters are the sum of the others. */
+export function chatCodeOk(code) {
+  const t = String(code ?? "").slice(0, 300).toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[\s-]/g, "");
+  if (!/^[0-9A-HJKMNP-TV-Z]{3,260}$/.test(t)) return false;
+  let a = 7;
+  for (const c of t.slice(0, -2)) a = (a * 33 + CODE_ABC.indexOf(c) + 1) % 1021;
+  return t.slice(-2) === CODE_ABC[a >> 5] + CODE_ABC[a & 31];
+}
+
 /**
  * Options: kind "directory" (every game) or "game" (gameId: one game), siteName, siteUrl (the website, for links),
  * pluginUrl(id) (a game's own plug-in address, for the Plug-ins tab), plugins (other standalone gaming plug-ins:
@@ -122,9 +132,61 @@ export function createServer(bundle, opts = {}) {
         { name: "list_plugins", title: "Gaming plug-ins", description: "Standalone gaming plug-ins: every game here as a plug-in of its own, and plug-ins other developers host. Gives each address to add in ChatGPT or Claude.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, outputSchema: { type: "object", properties: { view, plugins: { type: "array", items: { type: "object", properties: { name: { type: "string" }, summary: { type: "string" }, url: { type: "string", description: "The plug-in's address." }, page: { type: "string", description: "A page about it." } }, required: ["name", "url"] } } }, required: ["view"] }, annotations: readOnly, _meta: toolMeta("Finding plug-ins", "Plug-ins ready") },
       ];
 
+  // Games that talk with the assistant (game.json chat): the assistant answers a game's question with this tool, and the
+  // answer opens the game again, one move further. The game itself travels in the code: nothing is kept here.
+  const talkers = games.filter((g) => g.chat);
+  if (talkers.length) {
+    const spec = one?.chat.answer;
+    const about = (k, dflt) => spec?.[k]?.about ?? dflt;
+    const parts = {
+      picks: { type: "array", items: { type: "string", maxLength: 40 }, maxItems: spec?.picks?.max ?? 12, description: about("picks", "What you choose, spelled as the message lists it, best first.") },
+      word: { type: "string", maxLength: 40, description: about("word", "One word, when the game asks for one.") },
+      number: { type: "integer", ...(spec?.number ? { minimum: spec.number.min, maximum: spec.number.max } : {}), description: about("number", "A whole number, when the game asks for one.") },
+      say: { type: "string", maxLength: 160, description: about("say", "One short line in character, shown on the board.") },
+    };
+    const used = Object.fromEntries(Object.entries(parts).filter(([k]) => !spec || spec[k]));
+    tools.push({
+      name: "answer_game",
+      title: "Answer the game",
+      description: `Makes your own move in ${one ? one.name : `a game you play with the person (${talkers.map((g) => g.name).join(", ")})`}, and shows the game in the chat with it. Use it once for each message from the game that ends with a code, and copy that code exactly. Never use it without such a message.${one ? ` ${one.chat.role}` : " The game's rules for you come with play_game."}`,
+      inputSchema: {
+        type: "object",
+        properties: { ...(one ? {} : { game: { type: "string", enum: talkers.map((g) => g.id), description: "The game named in the message." } }), code: { type: "string", maxLength: 300, description: "The code at the end of the game's message, exactly as written." }, ...used },
+        required: [...(one ? [] : ["game"]), "code", ...(spec ? Object.keys(spec).filter((k) => k !== "say") : [])],
+        additionalProperties: false,
+      },
+      outputSchema: { type: "object", properties: { view, game: { type: "string" }, reply: { type: "object", properties: { code: { type: "string" }, ...Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, { type: v.type, ...(v.items ? { items: { type: "string" } } : {}) }])) } } }, required: ["view"] },
+      annotations: readOnly,
+      _meta: toolMeta("Making a move", "Moved"),
+    });
+  }
+  const short = (v, n) => String(v).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n);
+  /** One answer to a game: checked against the game's chat block, so a wrong one is said in words the assistant can act on. */
+  function reply(g, args) {
+    const no = (why) => ({ content: text(`${why} The game did not move. Try answer_game once more.`), structuredContent: { view: "play", game: g.id }, isError: true });
+    if (!chatCodeOk(args.code)) return no("That code is not right: copy it exactly from the end of the game's last message.");
+    const spec = g.chat.answer;
+    const out = { code: short(args.code, 300) };
+    if (spec.picks) {
+      const picks = (Array.isArray(args.picks) ? args.picks : []).filter((x) => typeof x === "string" && x.trim()).map((x) => short(x, 40));
+      if (!picks.length) return no(`picks is missing. ${spec.picks.about}`);
+      out.picks = picks.slice(0, spec.picks.max);
+    }
+    if (spec.word) {
+      if (typeof args.word !== "string" || !args.word.trim()) return no(`word is missing. ${spec.word.about}`);
+      out.word = short(args.word, 40);
+    }
+    if (spec.number) {
+      if (!Number.isInteger(args.number) || args.number < spec.number.min || args.number > spec.number.max) return no(`number must be a whole number from ${spec.number.min} to ${spec.number.max}. ${spec.number.about}`);
+      out.number = args.number;
+    }
+    if (spec.say && typeof args.say === "string" && args.say.trim()) out.say = short(args.say, 160);
+    return { content: text(`Your answer is on the board of ${g.name}, and the card shows what came of it. You cannot see the result: do not guess it. Add one short line in character at most, then wait for the person's next move.`), structuredContent: { view: "play", game: g.id, reply: out } };
+  }
+
   const instructions = one
-    ? `${one.name}: ${one.summary} Call play_game to open it in the chat (with demo: true when the person asks to watch a demo); the card has the game, its score and a Restart button. Do not describe the board or invent scores: the game runs in the card.`
-    : `${siteName}: a directory of open-source games that play inside the chat. Call browse_games when the person wants a game, asks what there is, or opens without a question; play_game when they name one (with demo: true when they ask to watch a demo); get_game for how a game works; list_plugins for standalone plug-ins. The card already shows the games: do not list them again in full, add one short line at most. Never invent games, scores or features.`;
+    ? `${one.name}: ${one.summary} Call play_game to open it in the chat (with demo: true when the person asks to watch a demo); the card has the game, its score and a Restart button. Do not describe the board or invent scores: the game runs in the card.${one.chat ? ` You play too. ${one.chat.role} When a message from the game ends with a code, answer it with answer_game.` : ""}`
+    : `${siteName}: a directory of open-source games that play inside the chat. Call browse_games when the person wants a game, asks what there is, or opens without a question; play_game when they name one (with demo: true when they ask to watch a demo); get_game for how a game works; list_plugins for standalone plug-ins. The card already shows the games: do not list them again in full, add one short line at most. Never invent games, scores or features.${talkers.length ? ` In ${talkers.map((g) => g.name).join(", ")} you play too: when a message from the game ends with a code, answer it with answer_game.` : ""}`;
 
   function find(q) {
     const n = norm(q);
@@ -142,12 +204,17 @@ export function createServer(bundle, opts = {}) {
     const how = playing
       ? `${g.name} is open in the card with its demo playing: the game's own player shows how it goes. A tap on the board or a key ends the demo, and Play starts the person's own game.`
       : `${demo === true ? `${g.name} has no demo. It` : g.name} is open in the card. Press Play to start.`;
+    const role = g.chat && !playing ? ` You play too. ${g.chat.role} Wait for the game's message, which ends with a code, and answer it with answer_game.` : "";
     const dare = challenge ? " It has the challenge code: the game says whose it is and what to beat." : code ? (takesChallenge(g) ? " The challenge code is not a valid one, so it opened without it. Ask for the code again, copied exactly." : ` ${g.name} does not take challenge codes.`) : "";
-    return { content: text(`${how}${dare} ${g.instructions.goal}${elsewhere(g)}`), structuredContent: { view: "play", game: g.id, ...(playing ? { demo: true } : {}), ...(challenge ? { challenge } : {}), details: full(g) } };
+    return { content: text(`${how}${dare} ${g.instructions.goal}${role}${elsewhere(g)}`), structuredContent: { view: "play", game: g.id, ...(playing ? { demo: true } : {}), ...(challenge ? { challenge } : {}), details: full(g) } };
   };
   const howTo = (g) => `${g.name}. Goal: ${g.instructions.goal} Controls: ${g.instructions.controls.map((c) => `${c.keys}: ${c.does}`).join("; ")}.${g.instructions.tips?.length ? ` Tips: ${g.instructions.tips.join(" ")}` : ""}`;
 
   function call(name, args) {
+    if (name === "answer_game" && talkers.length) {
+      const g = one ?? talkers.find((x) => x.id === String(args.game ?? "").trim().toLowerCase());
+      return g ? reply(g, args) : { content: text(`No game that you play is called "${short(args.game ?? "", 40)}". They are ${talkers.map((x) => x.id).join(", ")}.`), structuredContent: { view: "directory" }, isError: true };
+    }
     if (one) {
       if (name === "play_game") return opened(one, args.demo, args.challenge);
       if (name === "how_to_play") return { content: text(howTo(one)), structuredContent: { view: "detail", game: one.id, details: full(one) } };

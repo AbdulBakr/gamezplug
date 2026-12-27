@@ -1,0 +1,47 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "fog-captain",
+  "name": "Fog Captain",
+  "summary": "You keep the lighthouse and see the chart. ChatGPT steers the ship and only hears your one word.",
+  "description": "Sixteen islands lie in the fog, each with a name. Your chart shows which ones hold a stranded crew and which ones are reefs. The captain's chart shows only the names.\n\nYou may flash one word and a number. FRUIT 2 might bring the ship to Apple and Cherry, or to that reef called Lemon. In ChatGPT or Claude the captain is the assistant itself: your signal goes into the chat, it works out what you meant, steers, and tells you why. Every answer comes back as the same board, one move on.\n\nThree charts, five signals each, three planks in the hull. Bring every crew home before the signals run out.\n\nWhere there is no chat, such as on the website, a deckhand steers. He knows about seven signals for every island and nothing else.",
+  "category": "word",
+  "tags": ["plays-with-chatgpt", "word-game", "one-word-clue", "co-op", "keyboard", "touch"],
+  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Guide the captain to every stranded crew with one word at a time, before the signals run out and without breaking the ship on the reefs.",
+    "controls": [
+      { "keys": "Letters", "does": "Write your signal" },
+      { "keys": "Up and down, or - and +", "does": "How many islands you mean" },
+      { "keys": "Enter or Signal", "does": "Flash it to the captain" },
+      { "keys": "Escape", "does": "Pause" }
+    ],
+    "tips": [
+      "A lit window is a crew to bring home. Red teeth are a reef.",
+      "Look at the reefs before you signal: a good word leaves them out.",
+      "The captain sails until a landing goes wrong or the number is reached.",
+      "A signal may not be, or be part of, a name still on the chart."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 6,
+  "art": {
+    "cover": "cover.svg",
+    "alt": "A lighthouse beam sweeps across a dark sea of small islands with names, some with a lit window and one ringed by red rocks, towards a ship in the fog"
+  },
+  "prompts": ["Let's play Fog Captain", "Play a word game with me where you are the captain"],
+  "chat": {
+    "role": "You are the captain of a rescue ship in thick fog. The person keeps the lighthouse and knows which islands hold a stranded crew and which are reefs. You only know the names. They flash one word and a number: pick up to that many islands whose names you think the word points to, the surest first, because one wrong landing ends the signal. Think honestly about what the word means to the person. Never ask which islands are safe.",
+    "asks": {
+      "signal": "Captain, my signal is {word}, for {count}. Islands still in the fog: {open}. Last signal: crews found at {found}; wrong landing at {wrong}. Where do you sail?"
+    },
+    "answer": {
+      "picks": { "about": "The islands to land on, spelled as in the message, surest first, no more than the number in the signal.", "max": 5 },
+      "word": { "about": "The signal word you are answering, as the person flashed it." },
+      "say": { "about": "What you call back to the lighthouse: how you read the word, in one line of up to 90 characters, in a dry seafaring voice." }
+    }
+  }
+}

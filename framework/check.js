@@ -25,7 +25,7 @@ export const CATEGORIES = [
   { id: "card-and-board", name: "Card & board" },
 ];
 const LICENSES = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MPL-2.0", "ISC", "Unlicense", "CC0-1.0"];
-const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "challenge", "origin"];
+const KEYS = ["$schema", "id", "name", "summary", "description", "category", "tags", "author", "version", "license", "instructions", "theme", "layout", "players", "minutes", "art", "prompts", "challenge", "origin", "chat"];
 /** The layouts that come with the framework (runtime.css). Contributed ones are in community/layouts/<id>/. */
 export const LAYOUTS = ["stacked", "side", "compact", "arena", "handheld"];
 export const SECRET = /(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)/;
@@ -88,10 +88,41 @@ export function metaProblems(meta, folder, themes = ["nightfall"], layouts = LAY
   if (meta.players !== undefined && meta.players !== 1) say("players must be 1 (multiplayer is not supported yet).");
   if (meta.art !== undefined && (meta.art.cover !== undefined && meta.art.cover !== "cover.svg")) say('art.cover must be "cover.svg".');
   if (meta.prompts !== undefined && (!Array.isArray(meta.prompts) || meta.prompts.length > 3 || meta.prompts.some((p) => !text(p, 2, 80)))) say("prompts: at most 3 lines of 80 characters.");
+  if (meta.chat !== undefined) chatProblems(meta.chat, say);
   const all = JSON.stringify(meta);
   if (SECRET.test(all)) say("looks like it holds a secret.");
   if (/<[a-z!/]/i.test(all)) say("text must be plain: no HTML.");
   return out;
+}
+
+/** The parts an answer from the assistant may have (kit.chat; mcp.js answer_game). */
+export const CHAT_ANSWER = ["picks", "word", "number", "say"];
+/**
+ * game.json chat: what a game that talks with the assistant may say to it. Every sentence the assistant reads is here,
+ * so a reviewer sees all of them; the running game only fills the {places}.
+ */
+function chatProblems(c, say) {
+  const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+  if (!plain(c)) return say("chat must be an object: { role, asks, answer }.");
+  for (const k of Object.keys(c)) if (!["role", "asks", "answer"].includes(k)) say(`chat.${k} is not a field.`);
+  if (!text(c.role, 20, 700)) say("chat.role is required: who the assistant is in the game and its rules, 20 to 700 characters.");
+  const asks = plain(c.asks) ? Object.entries(c.asks) : [];
+  if (!asks.length || asks.length > 4) say("chat.asks: 1 to 4 questions, each a name and its text.");
+  for (const [k, v] of asks) {
+    if (!/^[a-z][a-zA-Z0-9]{0,23}$/.test(k)) say(`chat.asks: "${k.slice(0, 30)}" must be a short name of letters and digits.`);
+    if (!text(v, 5, 400)) say(`chat.asks.${k}: 5 to 400 characters.`);
+    else if (/[{}]/.test(v.replace(/\{[a-z][a-zA-Z0-9]*\}/g, ""))) say(`chat.asks.${k}: a place to fill looks like {word}.`);
+  }
+  const parts = plain(c.answer) ? Object.entries(c.answer) : [];
+  if (!parts.length) say(`chat.answer: what the assistant answers with, some of ${CHAT_ANSWER.join(", ")}.`);
+  for (const [k, v] of parts) {
+    if (!CHAT_ANSWER.includes(k)) { say(`chat.answer.${k} is not one of ${CHAT_ANSWER.join(", ")}.`); continue; }
+    if (!plain(v) || !text(v.about, 5, 200)) { say(`chat.answer.${k}.about is required: what goes in it, 5 to 200 characters.`); continue; }
+    const known = { picks: ["about", "max"], number: ["about", "min", "max"] }[k] ?? ["about"];
+    for (const f of Object.keys(v)) if (!known.includes(f)) say(`chat.answer.${k}.${f} is not a field.`);
+    if (k === "picks" && !(Number.isInteger(v.max) && v.max >= 1 && v.max <= 12)) say("chat.answer.picks.max: a whole number from 1 to 12.");
+    if (k === "number" && !(Number.isInteger(v.min) && Number.isInteger(v.max) && v.min < v.max)) say("chat.answer.number: min and max, whole numbers.");
+  }
 }
 
 /** The problems with game.js on its own: its size, its first line and what it may not use. */
@@ -187,13 +218,15 @@ export function loadGame(code, kitJs, timeout = 1000) {
  */
 export const SAMPLE_BRAND = { name: "Example Expo 2027", tagline: "The made-up expo", colours: { a1: "#ff7a1f", a2: "#1fc8ff", ink: "#1b1300", bg: "#141a2e", fg: "#fff6e4" }, logo: "brand-logo", sponsors: [{ name: "Example Systems", logo: "brand-sponsor-0" }, { name: "Villa Azul" }, { name: "Harbor Lane Arcade", logo: "brand-sponsor-2", ratio: 2 }] };
 export const BRAND_STEPS = 900;
+/** How long the checker plays a game with a chat block as in a chat, answering its questions. */
+export const CHAT_STEPS = 1800;
 
 /**
  * Plays game.js for a minute of game time with made-up key presses, starting again after each game over, in a
  * sandbox that stops it after 5 seconds; then a quarter of a minute more as a host's branded game (the sample
  * brand, whose pictures count as the game's). Returns the problems and what happened.
  */
-export function playProblems(code, kitJs, steps = LIMITS.playSteps, { data = "", images = [], brand = SAMPLE_BRAND } = {}) {
+export function playProblems(code, kitJs, steps = LIMITS.playSteps, { data = "", images = [], brand = SAMPLE_BRAND, chat = null } = {}) {
   const play = `(function () {
 "use strict";
 var game = (function () { "use strict";
@@ -202,10 +235,12 @@ return game; })();
 var gameData = ${JSON.stringify(typeof data === "string" ? data : "").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")};
 var pictures = ${JSON.stringify(images)};
 var brand = ${JSON.stringify(brand)};
+var chat = ${JSON.stringify(chat)};
 // The days the checker plays: today and around it, a leap day, the first day and days far off.
 var DAYS = [${dayToday()}, ${dayToday() + 1}, ${dayToday() - 1}, 10285, 0, 20000, 9131, 36524];
 var dayAt = 0;
-var nextDay = function () { return { day: DAYS[dayAt++ % DAYS.length] }; };
+var talk = { on: false, keep: null, answer: null };
+var nextDay = function () { return { day: DAYS[dayAt++ % DAYS.length], chat: talk }; };
 function rngOf(seed) { var a = seed >>> 0; return function () { a = (a + 0x6d2b79f5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 var rng = rngOf(7), keys = rngOf(11);
 var out = [];
@@ -282,6 +317,20 @@ var look = function (list, at) {
 var held = { left: false, right: false, up: false, down: false, a: false, back: false };
 var ptr = { x: 0, y: 0, down: false, fromX: 0, fromY: 0 };
 // Plays one game for a number of steps with made-up presses, restarting after each game over; says what went wrong.
+// A question to the assistant (kit.chat.ask): it must fit game.json, and is answered like a chat does: with a new start
+// from the code's numbers. The answers go round: names from the question, nonsense, and nothing at all.
+var asked = 0;
+var answerTo = function (ask) {
+  var names = [];
+  Object.keys(ask.values).forEach(function (k) { if (Array.isArray(ask.values[k])) names = ask.values[k].concat(names); });
+  var some = names.filter(function () { return keys() < 0.25; }).slice(0, 4);
+  return [
+    { picks: some, word: names[0] || "YES", number: 1 + Math.floor(keys() * 9), say: "Let me think about that one." },
+    { picks: some.map(function (x) { return " " + String(x).toLowerCase() + ". "; }), number: "3" },
+    { picks: ["not on the board", "<b>", ""], word: "?!", number: -1e9, say: new Array(400).join("so ") },
+    {},
+  ][asked % 4];
+};
 var play = function (g, count) {
   if (!g || typeof g !== "object") return "game(ctx) must return an object with width, height, start, step and draw.";
   var s = g.start(rng, lastSave === undefined ? null : JSON.parse(lastSave), nextDay()), bad = look(paint(g, s), 0);
@@ -311,6 +360,22 @@ var play = function (g, count) {
     var next = g.step(s, { left: held.left, right: held.right, up: held.up, down: held.down, a: held.a, back: false, hit: hit, typed: typed, pointer: touch }, rng);
     if (next) s = next;
     if (!s || typeof s !== "object") return "step must return the state, an object (step " + n + ").";
+    if (s.ask) {
+      var no = GamesKit.chat.problem(s.ask, chat);
+      if (no) return no + " (step " + n + ").";
+      if (talk.on) {
+        asked++;
+        report.asks = asked;
+        talk = { on: true, keep: GamesKit.chat.unpack(GamesKit.chat.pack(s.ask.keep)), answer: GamesKit.chat.answer(answerTo(s.ask)) };
+        s = g.start(rng, null, nextDay());
+        talk = { on: true, keep: null, answer: null };
+        if (!s || typeof s !== "object") return "start must return the state, an object, also when an answer came.";
+        bad = look(paint(g, s), n);
+        if (bad) return bad;
+        continue;
+      }
+      return "asks the assistant where there is no chat (info.chat.on is false): the game must play on its own there (step " + n + ").";
+    }
     if (s.score === undefined || !isFinite(Number(s.score))) return "state.score must be a number (step " + n + ").";
     if (n % 15 === 0 || s.over) { bad = look(paint(g, s), n) || saveOf(s, n); if (bad) return bad; }
     if (s.over) { report.overs++; report.best = Math.max(report.best, Number(s.score) || 0); report.games++; s = g.start(rng, lastSave === undefined ? null : JSON.parse(lastSave), nextDay()); if (!s || typeof s !== "object") return "start(rand) must return the state, an object."; }
@@ -326,6 +391,23 @@ if (brand && brand.sponsors) brand.sponsors.forEach(function (sp) { if (sp && sp
 pictures = pictures.concat(bp);
 bad = play(game({ mode: "light", kit: kit, data: gameData, brand: brand }), ${BRAND_STEPS});
 if (bad) return { problems: [bad] };
+// A game with a chat block is played for another half minute as in a chat, and started from codes it does not know.
+if (chat) {
+  pictures = pictures.slice(0, pictures.length - bp.length);
+  talk = { on: true, keep: null, answer: null };
+  var cg = game({ mode: "dark", kit: kit, data: gameData });
+  bad = play(cg, ${CHAT_STEPS});
+  if (bad) return { problems: [bad] };
+  var odd = [[0], [1e12, 1e12, 1e12], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]];
+  for (var o = 0; o < odd.length; o++) {
+    talk = { on: true, keep: odd[o], answer: GamesKit.chat.answer({ picks: ["x"] }) };
+    var os = cg.start(rng, null, nextDay());
+    for (var on = 0; on < 120; on++) os = cg.step(os, GamesKit.bot.input({}, {}), rng) || os;
+    bad = look(paint(cg, os), 0);
+    if (bad) return { problems: [bad] };
+  }
+  talk = { on: false, keep: null, answer: null };
+}
 // A game that saves must start from its own save, and from one it does not know (an older version's, or nonsense).
 if (lastSave !== undefined) {
   var tries = [JSON.parse(lastSave), { unknown: true }, { level: -5, round: 1e9 }, 7, []];
@@ -369,7 +451,7 @@ var report = null, wins = 0;
 var seeds = [7, 2026];
 for (var q = 0; q < seeds.length; q++) {
   var rng = rngOf(seeds[q]);
-  var s = g.start(rng, null, { day: ${dayToday()} });
+  var s = g.start(rng, null, { day: ${dayToday()}, chat: { on: false, keep: null, answer: null } });
   var mem = {};
   var n = 0;
   while (n < ${LIMITS.botSteps} && !s.over) {
@@ -429,7 +511,7 @@ export function gameProblems({ folder, meta, code, cover, data = null, images = 
   const pics = gameImages(images);
   out.push(...pics.problems);
   for (const f of extra) out.push(`${f} is not part of a game folder (${GAME_FILES.join(", ")} and images/).`);
-  if (!out.length) out.push(...playProblems(code, kitJs, LIMITS.playSteps, { data: PAGE_GAMES[folder] ? "" : data ?? "", images: Object.keys(pics.images) }).problems);
+  if (!out.length) out.push(...playProblems(code, kitJs, LIMITS.playSteps, { data: PAGE_GAMES[folder] ? "" : data ?? "", images: Object.keys(pics.images), chat: meta.chat ?? null }).problems);
   if (!out.length) out.push(...botProblems(code, kitJs, { data: PAGE_GAMES[folder] ? "" : data ?? "" }).problems);
   return out;
 }

@@ -151,6 +151,27 @@
   function say(text) {
     if (canSay()) oa().sendFollowUpMessage({ prompt: text });
   }
+  /**
+   * A game's question to the assistant (kit.chat.ask): the words are the game's template in game.json, checked and
+   * filled by the kit, and the code of the game goes with them. The answer comes as a new card in the chat, so a card
+   * that fills the screen makes room for it first.
+   */
+  function askChat(g, ask) {
+    var chat = window.GamesKit.chat;
+    var text = g.chat ? chat.text(ask, g.chat) : "";
+    if (!text) {
+      if (typeof console !== "undefined") console.error("[game] " + g.name + " " + chat.problem(ask, g.chat));
+      return;
+    }
+    if (fullNow() && canFull()) {
+      try {
+        quiet(oa().requestDisplayMode({ mode: "inline" }));
+      } catch (e) {
+        /* the host decides */
+      }
+    }
+    say(text + "\n\n(Answer with answer_game: game " + g.id + ", code " + chat.pack(ask.keep) + ")");
+  }
   function open(href) {
     if (!/^https:\/\//.test(href)) return;
     var h = oa();
@@ -159,7 +180,7 @@
   }
 
   // ---- State ----
-  var state = { view: "directory", tab: "games", game: null, q: "", cat: "", best: {}, saves: {}, from: "directory", demo: false, challenge: "" };
+  var state = { view: "directory", tab: "games", game: null, q: "", cat: "", best: {}, saves: {}, from: "directory", demo: false, reply: null, challenge: "" };
   var player = null;
   function loadBest() {
     try {
@@ -226,6 +247,9 @@
       state.view = out.view === "play" ? "play" : "detail";
       // demo: true opens the game with its own player at the controls (a game without one waits for Play).
       state.demo = state.view === "play" && out.demo === true;
+      // answer_game: the assistant's answer to a question the game asked, with the code of the game it is for.
+      var keep = state.view === "play" && out.reply && byId[out.game].chat ? window.GamesKit.chat.unpack(out.reply.code) : null;
+      state.reply = keep ? { keep: keep, answer: out.reply } : null;
       state.challenge = state.view === "play" ? challengeOf(out) : "";
     } else if (out.view === "plugins") {
       state.view = "directory";
@@ -578,6 +602,9 @@
         // Set by the button that was pressed (Play: false) or by the host's tool result, so it holds when the
         // card draws this screen again as it starts.
         demo: state.demo,
+        reply: state.reply,
+        canAsk: function () { return Boolean(g.chat) && canSay(); },
+        onAsk: function (ask) { askChat(g, ask); },
         // A game that stopped working, reported as BizPlug's card reports its errors (above).
         onError: function (e) { crashReport("game", e); },
         onEnd: function (r) {
@@ -628,6 +655,7 @@
       state.game = t.getAttribute("data-play");
       state.view = "play";
       state.demo = t.hasAttribute("data-demo");
+      state.reply = null;
     } else if (t.hasAttribute("data-open")) {
       state.game = t.getAttribute("data-open");
       state.view = "detail";
@@ -702,6 +730,8 @@
   function phoneFull(tapped) {
     var h = window.openai;
     if (!h || !h.requestDisplayMode || D.host === "web" || !onPhone()) return;
+    // A game that talks with the assistant stays in the chat, where the answers come.
+    if (state.game && byId[state.game] && byId[state.game].chat && state.view !== "directory") return;
     if (h.displayMode === "fullscreen") return phoneMode("fullscreen");
     if (state.phone === "open" || state.phone === "left" || (state.phone === "asked" && !tapped)) return;
     state.phone = "asked";

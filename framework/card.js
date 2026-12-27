@@ -259,6 +259,8 @@ export function cardData(bundle, opts = {}) {
     minutes: g.minutes, cover: g.cover, alt: g.art?.alt ?? `${g.name} cover art`,
     // A game with a bot gets "Watch a demo" beside Play.
     ...(hasBot(g.code) ? { demo: true } : {}),
+    // A game that talks with the assistant: the questions it may ask (game.json chat).
+    ...(g.chat ? { chat: { asks: g.chat.asks } } : {}),
     // A page game (PAGE_GAMES): the card runs the page in its data.txt, and game.js only where it cannot.
     ...(Object.hasOwn(PAGE_GAMES, g.id) && /^gamezplug-page 1 /.test(g.data ?? "") ? { page: true, ...(g.challenge === true ? { challenge: true } : {}) } : {}),
   }));

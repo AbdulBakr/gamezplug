@@ -185,7 +185,7 @@ countdowns (`timer(s, key, seconds)`, `tick(s, key)`, `secondsLeft(s, key)`), an
 games), `pixel` (sprites written as text), `rules` (grid puzzles as rewrite rules), `story` (interactive fiction)
 and `d3` (3D). Smaller parts, in the table below: `music`, `tween`, `path`, `cells`, `think`, `cards`, `balls`
 and `ui`; 2.4 adds `days`, `words` and `part` (word lists, levels and daily puzzles, below). 2.5 adds `scene` and `bot`.
-2.6 adds `three`: 3D painted by WebGL, with models from Blender. 2.7 gives `d3` a sky, lamps, glowing meshes and shadows, and 2.8 groups, camera moves, taps and bodies. `kit.version` is 2.8.
+2.6 adds `three`: 3D painted by WebGL, with models from Blender. 2.7 gives `d3` a sky, lamps, glowing meshes and shadows, and 2.8 groups, camera moves, taps and bodies. 2.9 adds `chat`: games that talk with the assistant. `kit.version` is 2.9.
 
 | Part | For | What it gives |
 | --- | --- | --- |
@@ -741,6 +741,66 @@ seed) into a short **challenge code**, and starts from the code it is given.
   hand over none.
 - A code is only as honest as its sender. It is for play between people, not for a ranking or a prize.
 
+## Games that talk with the assistant
+
+A game can have ChatGPT or Claude as a player. `kit.chat` (2.9) carries one move at a time through the conversation:
+
+1. The game asks: `kit.chat.ask(s, "signal", { word: "FRUIT", count: 2, open: ["APPLE", "OWL"] }, [seed, bits, turn])`.
+2. The card writes the question in the chat, as the person's message, with a short code at its end.
+3. The assistant answers with the plug-in's `answer_game` tool: the code and what it chose.
+4. That opens the game again in the chat. `start` gets the numbers of the code and the answer, and plays on.
+
+No server keeps a game: everything it needs to go on is in the code. What the assistant may read is in `game.json`:
+
+```json
+"chat": {
+  "role": "You are the captain of a ship in thick fog. You only know the names of the islands...",
+  "asks": { "signal": "Captain, my signal is {word}, for {count}. Islands in the fog: {open}. Where do you sail?" },
+  "answer": {
+    "picks": { "about": "The islands to land on, surest first.", "max": 5 },
+    "say": { "about": "One line you call back, up to 90 characters." }
+  }
+}
+```
+
+```js
+start: function (rand, saved, info) {
+  var chat = (info && info.chat) || {};
+  var s = { score: 0, over: false, chat: chat.on === true, seed: Math.floor(rand() * 1000000) };
+  if (chat.keep && chat.keep.length === 3) {              // back from the chat: check the numbers, then go on
+    s.seed = chat.keep[0];
+    chat.answer.picks.forEach(function (p) { var i = kit.chat.find(names, p); if (i >= 0) land(s, i); });
+  }
+  return s;
+}
+```
+
+| Part | What it is |
+| --- | --- |
+| `role` | Who the assistant is and its rules, 20 to 700 characters. It gets this with `play_game` |
+| `asks` | 1 to 4 questions by name, up to 400 characters each. `{place}` is filled from `values` |
+| `answer` | What it answers with, some of `picks` (a list, `max` up to 12), `word`, `number` (`min`, `max`) and `say`. Each `about` tells it what goes in |
+| `info.chat.on` | `true` where the game can ask. `false` on the website, in a demo and in the checks: **play the assistant's part yourself there**, and never ask |
+| `info.chat.keep`, `.answer` | After an answer: the numbers you kept, and `{ picks: [], word: "", number: null, say: "" }`. Both `null` in a new game |
+| `chat.ask(s, name, values, keep)` | Asks once. `values` are numbers, short names (24 letters, digits, spaces, `'` and `-`) or lists of up to 36. `keep` is 1 to 16 whole numbers from 0. Ask again to send it again |
+| `chat.find(names, pick)` | Where a pick is in your list, forgiving capitals and marks; -1 when it is not there |
+
+- **The assistant sees only the question.** Never put in it what it should not know. The code is not readable at a
+  glance, but it is not encryption either.
+- **Never trust an answer.** It can name something that is not on the board, or too much. A fair game does not charge
+  the player for that. The numbers of a code can be from an older version of your game: keep a format number in it.
+- **A game cannot write a message of its own.** Every sentence is in `game.json`, where a reviewer reads it; only short
+  values are filled in while it runs. That protects the people who play and the assistant.
+- **Every question is a message**, so make a move worth one. Some ten questions make a good game, and one card a move
+  stays in the chat.
+- **Offer to send it again.** A message can be stopped. Fog Captain shows "Send again" after 15 seconds.
+- The card of such a game does not fill a phone's screen by itself, because the answers come in the chat.
+
+`npm run dev` has a **practice chat** at `http://localhost:8787/chat/<id>`: the game in its plug-in's card, where you
+write the assistant's answers yourself. The checker plays such a game for another half minute as in a chat, with good
+answers, nonsense and none, and from codes it does not know. Start from the template:
+`npm run new -- my-game --template chat`. [Fog Captain](../games/fog-captain/) is a full example.
+
 ## What a game may not do
 
 Use the page or the browser (`document`, `window`, `globalThis`, storage, `navigator`...), the network, timers or
@@ -769,7 +829,7 @@ version, license, instructions (goal, controls, tips), theme, layout, minutes, a
 | `runtime.js`, `runtime.css` | Runs a game in a page: `GamesRuntime.player(element, { factory, mode, onExit, onEnd, onError })` |
 | `card-ui.js`, `card-ui.css` | The card: the directory, a game's page and the player, for ChatGPT, Claude and the browser |
 | `card.js` | Builds the card's HTML from a bundle |
-| `mcp.js` | The MCP server: `createServer(bundle, { kind: "directory" })` or `{ kind: "game", gameId }`; `crash` (below) |
+| `mcp.js` | The MCP server: `createServer(bundle, { kind: "directory" })` or `{ kind: "game", gameId }`; `crash` (below). `answer_game` is there when a game has a `chat` block |
 | `catalog.js` | Reads the repository into a bundle (Node) |
 | `check.js`, `svg.js` | The checks |
 

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "GAME_ID",
+  "name": "GAME_NAME",
+  "summary": "One line about your game, for cards and search results.",
+  "description": "What the game is, in a few sentences.\n\nSay what the assistant does in it, and who plays its part where there is no chat.",
+  "category": "casual",
+  "tags": ["plays-with-chatgpt", "numbers", "touch"],
+  "author": { "name": "AUTHOR_NAME", "github": "AUTHOR_GITHUB" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Keep a number in mind that the assistant cannot find in five guesses.",
+    "controls": [
+      { "keys": "Left and right, or - and +", "does": "Choose your number" },
+      { "keys": "Space, or the button", "does": "Ask for a guess, then say higher or lower" }
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "minutes": 2,
+  "art": { "cover": "cover.svg", "alt": "A row of numbers with one marked, under a question mark" },
+  "chat": {
+    "role": "The person has a whole number in mind and you guess it, in five guesses at most. After a wrong guess you hear whether it is higher or lower.",
+    "asks": {
+      "guess": "I have a number in mind, from {low} to {high}. You have {left} guesses left. What is it?"
+    },
+    "answer": {
+      "number": { "about": "Your guess, within the range in the message.", "min": 1, "max": 50 },
+      "say": { "about": "Why you think so, in one playful line of up to 80 characters." }
+    }
+  }
+}
