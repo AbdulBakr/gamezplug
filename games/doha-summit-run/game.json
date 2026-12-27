@@ -7,7 +7,7 @@
   "category": "action",
   "tags": ["3d", "runner", "doha", "keyboard", "touch"],
   "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "instructions": {
     "goal": "Reach the summit with as much buzz and as many people as you can.",
