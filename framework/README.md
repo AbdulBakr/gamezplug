@@ -295,6 +295,9 @@ kit.physics.step(s.hero, map);                                      // gravity, 
 | `tiles.find(map, ch)` | Where a character is: `[{ x, y, cx, cy }]`. For spawn points |
 | `tiles.touching(box, map)` | The tiles a box touches: `[{ ch, x, y, cx, cy }]`. For thorns, doors and pickups |
 | `tiles.view(map, camX, camY, w, h, paint)` | The shapes of the tiles a camera sees: `paint(ch, x, y, cx, cy)` returns one tile's shapes |
+| `tiles.cast(map, x, y, angle, max)`, `tiles.sees(map, x1, y1, x2, y2)` | A ray to the first wall, and whether one spot can be seen from another |
+| `tiles.maze(rand, across, down, { loops })` | The rows of a new maze, for `tiles.map` |
+| `tiles.look(map, eye, options)` | The map seen from inside, with pictures, lamps and shadows ([first person](#a-maze-from-the-inside), below) |
 
 `kit.pixel` draws sprites written as text, the way of PICO-8:
 
@@ -491,6 +494,64 @@ if (input.pointer.hit) {
 Start from a 3D template: `npm run new -- my-game --template 3d` (a lane runner) or `--template rover` (groups, a follow
 camera, things to tap, a body that hops). [Canyon Glide](../games/canyon-glide/) is a full
 example.
+
+### A maze from the inside
+
+`kit.tiles.look` draws a `kit.tiles` map the way someone standing in it sees it. Rays find the walls in view, and each
+wall is painted where it stands, with a picture on it, lit by lamps that throw real shadows. However big the map, only
+what can be seen costs anything: the template's night maze is some 1,200 shapes and a little over a millisecond a frame.
+
+```js
+var map = kit.tiles.map(["#######", "#  #  #", "#     D", "#######"], 10, "#D");   // rows, tile size, what is a wall
+s.hero = kit.physics.body(13, 13, 4, 4);                                             // the walker, seen from above
+
+s.angle += (input.right - input.left) * 0.045;                                       // 0 looks right along the map, turning right adds
+s.hero.vx = Math.cos(s.angle) * input.up * 26;
+s.hero.vy = Math.sin(s.angle) * input.up * 26;
+kit.physics.step(s.hero, map);                                                       // stops at the walls, slides along them
+
+var x = s.hero.x + 2, y = s.hero.y + 2;
+return kit.tiles.look(map, { x: x, y: y, angle: s.angle }, {
+  width: 320, height: 240, fov: 75, tall: 6,
+  colours: { "#": "#4f9a5c", D: "#7c4e28" }, pictures: { "#": BRICKS },              // BRICKS = kit.pixel.sprite(rows, colours)
+  ambient: "#3a4a86", lamps: [{ x: x, y: y, colour: "#ffb45a", reach: 40 }],         // moonlight, and a lantern in the hand
+  sky: "#070b1f", stars: 150, floor: "#1a1b2e", ground: { " ": "#8d87a6" }, shine: 0.4,
+  fog: "#141a3c", fogStart: 10, fogEnd: 90,
+  things: [{ x: 45, y: 25, see: kit.d3.sprite(0, 3, 0, { circle: 0.5, colour: "#fff08a" }) }],
+});
+```
+
+**The eye** is `{ x, y, angle, height }` in the map's units. `height` is how high it is over the floor: half a wall
+unless given. Everything below is optional.
+
+| Option | What it does |
+| --- | --- |
+| `width`, `height`, `fov`, `horizon` | The board and the camera, as in `d3.camera` |
+| `tall`, `heights` | How high the walls are (a tile unless given), and the heights of some: `{ "-": 2 }`. A wall lower than the eye is looked over, and its flat top shows. Walls lower than a tile is wide leave sky and floor in view beside a wall, so players keep their bearings |
+| `colours` | A colour for each character, or a function of what a ray would hit there (as `tiles.cast` returns it) |
+| `pictures` | A `kit.pixel` sprite for each character, or such a function: a tile wide and a wall high, with the wall's colour where it is see-through. Far away it blends into fewer, bigger squares, so it does not flicker |
+| `open` | A function that says how far a tile has slid aside, 0 to 1: doors and gates |
+| `ambient` | The light that is everywhere: 0 to 1, or a hex colour. 1 unless there are lamps, then 0.25 |
+| `lamps` | `[{ x, y, high, colour, reach, power }]`. A wall in the way throws a shadow; a wall lower than the lamp does not. The nearest twelve that reach something in view count. Put one at the eye for a lantern or a torch |
+| `fog`, `fogStart`, `fogEnd` | A hex colour that everything fades into, from one tile away to eight unless given. Floor and lamps beyond the end are left out, which keeps wide maps quick |
+| `floor`, `ground` | The floor's colour, and what lies on it tile by tile: a colour or a `kit.pixel` sprite for each character, or a function of `ch, cx, cy` |
+| `shine` | 0 to 1: a wet or polished floor, with the walls and the glows of things upside down in it |
+| `sky`, `stars`, `far` | The sky's colour, how many stars are in it (400 at most), and what is too far away to walk to: `[{ angle, high, see }]`, both in radians, `see` made as for something 100 away. A moon over the exit is a compass |
+| `things` | What stands among the walls: `[{ x, y, see }]`, where `see` is a `kit.d3` sprite, mesh or group (or a list of them) made round 0, 0, 0, a spot on the floor. The lamps light them too. Each is sorted by its middle, so keep it smaller than a tile and off the walls |
+
+- Light, shading and fog need hex colours; a theme colour (`"a1"`) is painted as it is. Walls above and below a tile are
+  painted darker than those at its sides, so corners show.
+- A lamp only lights. To see where the light comes from, put a thing there with a `glow`.
+- **`tiles.maze(rand, across, down, { loops })`** makes the rows for a new maze every game: rooms with one way between any
+  two, and as many extra openings as `loops` says, so that whoever is chased has a way round. `#` is a wall and a space a
+  path; the room at column 0, row 0 is the cell 1, 1, the next one along 3, 1.
+- **`tiles.cast(map, x, y, angle, max)`** is one ray on its own: `{ ch, cx, cy, x, y, distance, side, along }`, or `null`
+  when it meets no wall within `max` or leaves the map. For shots and for what the player points at.
+- **`tiles.sees(map, x1, y1, x2, y2)`** is whether no wall stands between two spots: for whoever hunts the player.
+- A door to walk through is a wall in the map that is looked at and open in the one that is walked: make two maps from
+  the same rows. The template does, and slides it aside with `open`.
+
+Start from the template: `npm run new -- my-game --template maze`.
 
 ## 3D by WebGL
 

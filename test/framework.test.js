@@ -2422,3 +2422,482 @@ test("full screen: a page game is told what the host's own controls cover, and o
   assert.match(readFileSync(resolve(root, "framework/card-ui.css"), "utf8"), /\.page-full \.pagegame \{[^}]*--b: var\(--safe-bottom, 0px\);/);
   for (const id of Object.keys(PAGE_GAMES)) assert.match(readFileSync(resolve(root, `pages/${id}/src/js/ui.js`), "utf8"), /:host\s*\{[^}]*--b:\s*env\(safe-area-inset-bottom/, id);
 });
+
+// ---- A tile map seen from inside: rays and the first-person view ----
+
+// A room of three by three cells with a door in the middle, ten units a cell.
+const ROOM = ["#####", "#   #", "# D #", "#   #", "#####"];
+
+test("a ray over a tile map finds the wall it meets first: how far, which cell, which side and where along it", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(ROOM, 10, "#D");
+  // Angle 0 looks right along the map, and turning right adds to it: a quarter turn looks down the map.
+  assert.deepEqual(plain(kit.tiles.cast(map, 15, 15, 0)), { ch: "#", cx: 4, cy: 1, x: 40, y: 15, distance: 25, side: "x", along: 0.5 });
+  const down = plain(kit.tiles.cast(map, 23, 15, Math.PI / 2));
+  assert.equal(down.ch, "D");
+  assert.equal(down.side, "y");
+  close([down.x, down.y, down.distance, down.along], [23, 20, 5, 0.3]);
+  close([kit.tiles.cast(map, 15, 15, Math.PI).distance, kit.tiles.cast(map, 15, 15, -Math.PI / 2).distance], [5, 5]);
+  // A slanted ray: 25 to the right and 12.5 down is the wall at the right.
+  const slant = kit.tiles.cast(map, 15, 11, Math.atan2(5, 25));
+  // From inside a wall, or right on the edge of its tile, the wall is there at once.
+  const inside = plain(kit.tiles.cast(map, 40, 15, 0));
+  assert.deepEqual([inside.distance, inside.cx, inside.cy, inside.side], [0, 4, 1, "x"]);
+  assert.equal(slant.side, "x");
+  close([slant.x, slant.y, slant.distance], [40, 16, Math.hypot(25, 5)]);
+});
+
+test("a ray that meets no wall gives null: too far, out of an open side, or from outside the map", async () => {
+  const kit = await kitOf();
+  const room = kit.tiles.map(ROOM, 10, "#D");
+  assert.equal(kit.tiles.cast(room, 15, 15, 0, 24), null, "the wall is 25 away");
+  assert.equal(kit.tiles.cast(room, 15, 15, 0, 26).distance, 25);
+  const open = kit.tiles.map(["###", "   ", "###"], 10);
+  assert.equal(kit.tiles.cast(open, 15, 15, 0), null);
+  assert.equal(kit.tiles.cast(open, 15, 15, Math.PI), null);
+  assert.equal(kit.tiles.cast(open, -5, 15, 0), null);
+  assert.equal(kit.tiles.cast(open, NaN, 15, 0), null, "it always ends");
+  assert.equal(kit.tiles.cast(open, 15, 15, Infinity), null);
+});
+
+// A hall four cells deep and nine wide, with the eye in the middle looking right, 25 units from the far wall. The board
+// is 100 by 100 and sees 90 degrees, so a thing 25 away is painted twice its size.
+const HALL = ["#####", "#   #", "#   #", "#   #", "#   #", "#   #", "#   #", "#   #", "#####"];
+const HALL_VIEW = { width: 100, height: 100, fov: 90 };
+/** The colour a player sees at a spot of the board: of the last box or polygon painted over it, or "" for the backdrop. */
+const colourAt = (list, x, y) => {
+  let colour = "";
+  for (const c of list) {
+    if (c[0] === "rect" && x >= c[1] && x < c[1] + c[3] && y >= c[2] && y < c[2] + c[4]) colour = c[5];
+    if (c[0] !== "poly") continue;
+    let inside = false;
+    for (let i = 2, j = c.length - 2; i < c.length; j = i, i += 2) if (c[i + 1] > y !== c[j + 1] > y && x < ((c[j] - c[i]) * (y - c[i + 1])) / (c[j + 1] - c[i + 1]) + c[i]) inside = !inside;
+    if (inside) colour = c[1];
+  }
+  return colour;
+};
+const coloursOf = (list) => list.filter((c) => c[0] === "rect" || c[0] === "poly").map((c) => (c[0] === "rect" ? c[5] : c[1]));
+
+test("the first-person view paints each wall where it stands, over the sky and the floor: a flat wall is flat and a slanting one straight", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  const list = plain(kit.tiles.look(map, { x: 15, y: 45, angle: 0 }, { ...HALL_VIEW, colours: { "#": "#8090a0" }, sky: "#101020", floor: "#302010" }));
+  assert.deepEqual(list.slice(0, 2).map((c) => c[0]), ["grad", "grad"], "the backdrop comes first");
+  assert.ok(list.length < 60, "few shapes: " + list.length);
+  // Ten units high, 25 away, seen from half its height: 20 on the board, in the middle, from side to side without a gap.
+  for (let x = 0.5; x < 100; x += 0.5) assert.deepEqual([39.8, 40.2, 50, 59.8, 60.2].map((y) => colourAt(list, x, y)), ["", "#8090a0", "#8090a0", "#8090a0", ""], "at " + x);
+  // A wall along the way one looks: 10 to the left, so at x on the board it is 500 / (50 - x) away, and its edge goes straight.
+  const side = plain(kit.tiles.look(kit.tiles.map(["#".repeat(30), " ".repeat(30), " ".repeat(30)], 10), { x: 5, y: 20, angle: 0 }, { ...HALL_VIEW, colours: { "#": "#8090a0" } }));
+  for (let x = 1; x < 44; x += 0.7) {
+    const edge = 50 - (5 * 50) / (500 / (50 - x));
+    assert.deepEqual([colourAt(side, x, edge - 0.3), colourAt(side, x, edge + 0.3) !== ""], ["", true], "at " + x);
+  }
+});
+
+test("the first-person view: a near wall is taller and stays on the board, and an open side shows only the backdrop", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  const seen = (x, ...ys) => { const list = plain(kit.tiles.look(map, { x, y: 45, angle: 0 }, HALL_VIEW)); return ys.map((y) => colourAt(list, 50, y) !== ""); };
+  assert.deepEqual(seen(30, 24.7, 25.3, 74.7, 75.3), [false, true, true, false], "10 away: 50 high");
+  assert.deepEqual(seen(38, 0, 50, 99.9), [true, true, true], "2 away: over the whole board");
+  assert.deepEqual(seen(40, 0, 50, 99.9), [true, true, true], "touching it");
+  const open = kit.tiles.look(kit.tiles.map(["   ", "   ", "   "], 10), { x: 15, y: 15, angle: 1 }, HALL_VIEW);
+  assert.ok(open.every((c) => c[0] === "grad"));
+});
+
+test("the first-person view's walls take their colour by tile or from a function, are darker on one side and fade into the fog", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(ROOM, 10, "#D");
+  const seen = (eye, o) => colourAt(plain(kit.tiles.look(map, eye, { ...HALL_VIEW, ...o })), 50.5, 50);
+  const right = { x: 35, y: 15, angle: 0 }, down = { x: 35, y: 35, angle: Math.PI / 2 };
+  const door = { x: 25, y: 15, angle: Math.PI / 2 };
+  const colours = { "#": "#808080", D: "#c04020" };
+  assert.equal(seen(right, { colours }), "#808080");
+  const shaded = seen(down, { colours });
+  assert.match(shaded, /^#([0-9a-f]{2})\1\1$/);
+  assert.ok(shaded < "#808080", "a face above or below a tile is in the shade");
+  assert.notEqual(seen(door, { colours }), shaded, "the door has a colour of its own");
+  // A function gets what a ray would hit there, so a wall can have stripes or a frame.
+  const asked = [];
+  const list = plain(kit.tiles.look(map, right, { ...HALL_VIEW, colours: (hit) => { asked.push(hit); return hit.along < 0.5 ? "#ff0000" : "#0000ff"; } }));
+  assert.ok(asked.length && asked.every((h) => "#D".includes(h.ch) && h.along >= 0 && h.along <= 1 && h.distance > 0));
+  assert.deepEqual([colourAt(list, 48, 50), colourAt(list, 52, 50)], ["#ff0000", "#0000ff"]);
+  // Fog: none of it up close, all of it far away, and a theme colour is painted as it is.
+  assert.equal(seen(right, { colours, fog: "#001122", fogStart: 6, fogEnd: 20 }), "#808080");
+  assert.equal(seen({ x: 11, y: 15, angle: 0 }, { colours, fog: "#001122", fogStart: 5, fogEnd: 20 }), "#001122");
+  assert.equal(seen(down, { colours: { "#": "a1" }, fog: "#001122", fogStart: 0, fogEnd: 5 }), "a1");
+});
+
+test("the first-person view puts things among the walls: scaled, in their place, and hidden by what is nearer", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  const eye = { x: 15, y: 45, angle: 0 };
+  const ball = (x, y, high = 5) => ({ x, y, see: kit.d3.sprite(0, high, 0, { circle: 1, colour: "#ff0000" }) });
+  const circles = (things, at = eye) => plain(kit.tiles.look(map, at, { ...HALL_VIEW, things })).filter((c) => c[0] === "circle");
+  // Straight ahead at eye level is the middle of the board; 10 away is five times its size.
+  assert.deepEqual(circles([ball(25, 45)]), [["circle", 50, 50, 5, "#ff0000"]]);
+  // Down the map is to the right for an eye that looks along it, and the floor is below the middle.
+  assert.deepEqual(circles([ball(25, 47)])[0].slice(1, 3), [60, 50]);
+  assert.deepEqual(circles([ball(25, 45, 0)])[0].slice(1, 3), [50, 75]);
+  // Looking down the map, the right of the map is on the left.
+  close(circles([ball(17, 55)], { x: 15, y: 45, angle: Math.PI / 2 })[0].slice(1, 3), [40, 50]);
+  assert.equal(circles([ball(11, 45)]).length, 0, "behind the eye");
+  // Far to near, whatever order they are given in.
+  assert.deepEqual(circles([ball(20, 45), ball(35, 45)]).map((c) => c[3]), [2.5, 10]);
+  // The door of ROOM hides what is behind it: the thing is painted first and the wall over it.
+  const room = kit.tiles.map(ROOM, 10, "#D");
+  const list = plain(kit.tiles.look(room, { x: 25, y: 12, angle: Math.PI / 2 }, { ...HALL_VIEW, colours: { D: "#00ff00" }, things: [ball(25, 35)] }));
+  const at = list.findIndex((c) => c[0] === "circle");
+  const [, x, y, r] = list[at], over = list.slice(at + 1);
+  assert.ok(at > 0 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([i, j]) => colourAt(over, x + i, y + j) !== ""));
+  // A thing can be a model too: meshes and groups, built once round 0, 0, 0 on the floor.
+  const box = plain(kit.tiles.look(map, eye, { ...HALL_VIEW, things: [{ x: 25, y: 45, see: kit.d3.box(0, 2, 0, 4, 4, 4, "#40c080") }] }));
+  assert.ok(box.some((c) => c[0] === "poly"));
+});
+
+test("the first-person view gives shapes that can be painted from every spot and angle", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(ROOM, 10, "#D");
+  const things = [{ x: 15, y: 35, see: kit.d3.sprite(0, 4, 0, { glow: 6, colour: "#ffcc33" }) }];
+  for (let x = 10; x <= 40; x += 5) for (let y = 10; y <= 40; y += 5) for (let a = 0; a < 6.3; a += 0.35) {
+    const list = kit.tiles.look(map, { x, y, angle: a }, { fog: "#000000", things });
+    assert.ok(list.length <= 240, "cheap: " + list.length);
+    for (const c of list) for (const v of c) assert.ok(typeof v === "string" || (Number.isFinite(v) && Math.abs(v) < 1e5), JSON.stringify([x, y, a, c]));
+    for (const c of list) if (c[0] === "rect") assert.ok(c[2] >= 0 && c[4] >= 0 && c[2] + c[4] <= 320.2, JSON.stringify(c));
+  }
+});
+
+test("a line of sight over a tile map is clear until a wall stands in it", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(ROOM, 10, "#D");
+  assert.equal(kit.tiles.sees(map, 15, 15, 35, 15), true, "along the open side");
+  assert.equal(kit.tiles.sees(map, 25, 15, 25, 35), false, "the door is in between");
+  assert.equal(kit.tiles.sees(map, 25, 35, 25, 15), false, "and the other way round");
+  assert.equal(kit.tiles.sees(map, 15, 15, 15, 15), true, "a spot sees itself");
+  // The tiles the two are in do not count: a guard in a doorway sees out of it, and what hangs on a wall is seen.
+  assert.equal(kit.tiles.sees(map, 25, 25, 25, 15), true);
+  assert.equal(kit.tiles.sees(map, 15, 15, 45, 15), true);
+  assert.equal(kit.tiles.sees(map, 15, 15, NaN, 15), false, "it always ends");
+});
+
+test("a maze is rows of text with one way between any two rooms, more with loops, and the same again from the same numbers", async () => {
+  const kit = await kitOf();
+  const rng = (a) => () => (a = (a * 16807) % 2147483647) / 2147483647;
+  const openings = (rows) => rows.reduce((n, row, y) => n + [...row].filter((c, x) => c === " " && x % 2 !== y % 2).length, 0);
+  for (let seed = 1; seed <= 30; seed++) {
+    const rows = plain(kit.tiles.maze(rng(seed * 99), 6, 4));
+    assert.deepEqual([rows.length, ...new Set(rows.map((r) => r.length))], [9, 13]);
+    assert.ok(/^#+$/.test(rows[0]) && /^#+$/.test(rows[8]) && rows.every((r) => r[0] === "#" && r[12] === "#"), "hedged all round");
+    const map = kit.tiles.map(rows, 1);
+    const steps = kit.path.reach(map.cols, map.rows, [1, 1], (x, y) => rows[y][x] === "#");
+    for (let y = 1; y < 9; y += 2) for (let x = 1; x < 13; x += 2) assert.ok(steps[y][x] >= 0, "room " + [x, y] + " can be reached");
+    assert.equal(openings(rows), 6 * 4 - 1, "a tree of rooms: no way round");
+    assert.ok(openings(plain(kit.tiles.maze(rng(seed * 99), 6, 4, { loops: 5 }))) === 6 * 4 - 1 + 5, "five more ways through");
+  }
+  assert.deepEqual(plain(kit.tiles.maze(rng(7), 5, 5)), plain(kit.tiles.maze(rng(7), 5, 5)));
+  assert.equal(plain(kit.tiles.maze(rng(7), 2, 2, { loops: 99 })).length, 5, "more loops than there are walls is all of them");
+});
+
+test("walls wear pictures written as text: a tile wide, a wall high, with the wall's colour where they are see-through", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  // The upper half red; below it blue on the left half of the tile and nothing on the right.
+  const flag = kit.pixel.sprite(["rr", "b."], { r: "#ff0000", b: "#0000ff" });
+  const list = plain(kit.tiles.look(map, { x: 15, y: 45, angle: 0 }, { ...HALL_VIEW, colours: { "#": "#808080" }, pictures: { "#": flag } }));
+  // The far wall is 20 high on the board and starts at 40, and a tile of it is 20 wide: 40 to 60 is the one ahead.
+  assert.deepEqual([[41, 41], [59, 49], [41, 51], [49, 59], [51, 51], [59, 59]].map(([x, y]) => colourAt(list, x, y)), ["#ff0000", "#ff0000", "#0000ff", "#0000ff", "#808080", "#808080"]);
+  // Shaded like the wall it is on, and a function may choose the picture by what a ray would hit.
+  const down = coloursOf(plain(kit.tiles.look(map, { x: 25, y: 65, angle: Math.PI / 2 }, { ...HALL_VIEW, colours: { "#": "#808080" }, pictures: (hit) => hit.side === "y" && flag })));
+  assert.ok(!down.includes("#ff0000") && down.some((c) => /^#[a-f][0-9a-f]0000$/.test(c)), "darker on this side");
+  // Far away a picture blends into its mean colours, so it costs little and does not flicker.
+  const fine = kit.pixel.sprite(Array.from({ length: 16 }, (_, y) => (y % 2 ? "rb" : "br").repeat(8)), { r: "#ff0000", b: "#0000ff" });
+  const far = plain(kit.tiles.look(kit.tiles.map(Array.from({ length: 31 }, () => " ".repeat(29) + "#"), 10), { x: 5, y: 155, angle: 0 }, { ...HALL_VIEW, colours: { "#": "#808080" }, pictures: { "#": fine } }));
+  assert.ok(new Set(coloursOf(far)).size === 1 && coloursOf(far)[0] === "#800080", JSON.stringify([...new Set(coloursOf(far))]));
+});
+
+test("walls can have heights of their own: a low one is looked over, with its edge below and what is behind it above", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(["#######", "#     #", "#  b  #", "#     #", "#######"], 10, "#b");
+  const look = (height, o) => plain(kit.tiles.look(map, { x: 15, y: 25, angle: 0, height }, { ...HALL_VIEW, colours: { "#": "#808080", b: "#00a000" }, heights: { b: 4 }, ...o }));
+  const over = look(8), at = (y) => colourAt(over, 50.5, y);
+  // The low wall is 15 away and 4 high, the eye 8: its edge is 4 below the eye and its foot 8, at 50 / 15 to the unit.
+  assert.deepEqual([at(63.6), at(70), at(76.4), at(77)], ["#00a000", "#00a000", "#00a000", ""]);
+  // Its flat top is lighter, and runs from that edge back to 25 away; over that is the far wall, and the sky over it.
+  const top = at(60);
+  assert.ok(top !== "#00a000" && /^#00[a-f][0-9a-f]00$/.test(top), top);
+  assert.deepEqual([at(57.7), at(58.3), at(63), at(48.2), at(47.4)], ["#808080", top, top, "#808080", ""]);
+  // From under its edge there is no top to see.
+  assert.ok(!coloursOf(look(2)).includes(top) && coloursOf(look(2)).includes("#00a000"));
+  // A tall one is a tower over the walls round it.
+  assert.equal(colourAt(look(5, { heights: { b: 30 } }), 50.5, 0.5), "#00a000");
+});
+
+test("lamps light the walls near them, in their own colour, and a wall in between throws a shadow", async () => {
+  const kit = await kitOf();
+  const rows = ["#########", "#       #", "#   #   #", "#   #   #", "#########"];
+  const map = kit.tiles.map(rows, 10);
+  const eye = { x: 15, y: 15, angle: Math.PI / 2 };
+  const middle = (at, o) => rgbOf(colourAt(plain(kit.tiles.look(map, at, { ...HALL_VIEW, colours: { "#": "#808080" }, ...o })), 50.5, 50.5));
+  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const plainly = middle(eye);
+  // With lamps in it a map is dark but for them; ambient says how dark.
+  const lamp = { x: 15, y: 30, high: 5, colour: "#ff8000", reach: 40 };
+  const lit = middle(eye, { lamps: [lamp] }), dark = middle(eye, { lamps: [] , ambient: 0.25 });
+  assert.ok(lit[0] > dark[0] + 20 && lit[0] > lit[1] && lit[1] > lit[2], JSON.stringify([lit, dark]));
+  assert.ok(dark[0] < plainly[0] * 0.3 && dark[0] > 0);
+  // The same lamp on the other side of the wall in the middle, as near to the wall looked at: in its shadow.
+  const right = { x: 65, y: 15, angle: Math.PI / 2 };
+  assert.ok(middle(right, { lamps: [{ ...lamp, x: 60 }] })[0] > dark[0] + 20);
+  assert.deepEqual(middle(right, { lamps: [{ ...lamp, x: 35, reach: 60 }] }), middle(right, { lamps: [{ ...lamp, x: 35, power: 0 }] }), "shadowed");
+  // A light out of reach gives nothing, and moonlight has a colour too.
+  assert.deepEqual(middle(eye, { lamps: [{ ...lamp, reach: 3 }] }), middle(eye, { lamps: [{ ...lamp, power: 0 }] }));
+  const moon = middle(eye, { ambient: "#203060" });
+  assert.ok(moon[2] > moon[1] && moon[1] > moon[0], JSON.stringify(moon));
+  // What stands among the walls is lit by the same lamps.
+  const box = (o) => rgbOf(colourAt(plain(kit.tiles.look(map, eye, { ...HALL_VIEW, ...o, things: [{ x: 15, y: 35, see: kit.d3.box(0, 2, 0, 4, 4, 4, "#808080") }] })), 50, 60))[0];
+  assert.ok(box({ lamps: [{ ...lamp, y: 28 }] }) > box({ ambient: 0.25 }) + 20);
+  // Many lamps on one spot are bright, and still have their colour.
+  const crowd = middle(eye, { lamps: Array.from({ length: 8 }, () => ({ ...lamp, power: 4 })) });
+  assert.ok(crowd[0] > lit[0] && crowd[2] < crowd[0] - 60, JSON.stringify(crowd));
+});
+
+test("a lamp at the eye lights all that the eye sees: no dark corners on the floor beside a wall", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(["#######", "# #   #", "#     #", "#     #", "#######"], 10);
+  const eye = { x: 15, y: 25, angle: 0 };
+  const list = plain(kit.tiles.look(map, eye, { ...HALL_VIEW, colours: { "#": "#808080" }, ground: { " ": "#808080" }, ambient: "#000080", lamps: [{ x: 15, y: 25, high: 5, colour: "#ff0000", reach: 100 }] }));
+  for (let x = 0.5; x < 100; x += 1) for (let y = 52; y < 100; y += 1) {
+    const c = colourAt(list, x, y);
+    assert.ok(c === "" || parseInt(c.slice(1, 3), 16) > 8, JSON.stringify([x, y, c]));
+  }
+});
+
+test("the floor is painted tile by tile, in colours or pictures, lit by the lamps, and mirrors the walls when it shines", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  const look = (o) => plain(kit.tiles.look(map, { x: 15, y: 45, angle: 0 }, { ...HALL_VIEW, colours: { "#": "#8090a0" }, ...o }));
+  const count = (list, colour) => coloursOf(list).filter((c) => c === colour).length;
+  // Ninety degrees of view: the tile the eye is in, three of the next row and five of the last.
+  assert.equal(count(look({ ground: { " ": "#406040" } }), "#406040"), 9);
+  // By place too: a chequered floor. Straight ahead and 10 away is the next tile along, at 75 on the board.
+  const chequered = look({ ground: (ch, cx, cy) => ((cx + cy) % 2 ? "#ffffff" : "#000000") });
+  assert.deepEqual([colourAt(chequered, 50, 75), colourAt(chequered, 50, 65)], ["#000000", "#ffffff"]);
+  assert.equal(look({ ground: () => "" }).length, look({}).length, "no colour, no tile");
+  // A picture is laid over the tile the way the map is written: its first row is the upper side, on the left from here.
+  const laid = look({ ground: { " ": kit.pixel.sprite(["r", "b"], { r: "#ff0000", b: "#0000ff" }) } });
+  assert.deepEqual([colourAt(laid, 45, 75), colourAt(laid, 55, 75)], ["#ff0000", "#0000ff"]);
+  // Lit: brightest near the lamp.
+  const lamplit = look({ ground: { " ": "#808080" }, lamps: [{ x: 32, y: 45, high: 5, colour: "#ffffff", reach: 22, power: 2 }] });
+  const light = (x, y) => parseInt(colourAt(lamplit, x, y).slice(1, 3), 16);
+  assert.ok(light(50, 65) > light(50, 90) + 50 && light(50, 90) >= 32, JSON.stringify([light(50, 65), light(50, 90)]));
+  // The walls upside down under themselves, fainter the further down: from the foot of the far wall at 60.
+  const shine = look({ shine: 0.5 }), glass = [61, 66, 71, 76].map((y) => colourAt(shine, 50, y));
+  assert.ok(glass.every((c) => /^#8090a0[0-9a-f]{2}$/.test(c)), JSON.stringify(glass));
+  assert.deepEqual(glass, [...glass].sort().reverse());
+  assert.equal(new Set(glass).size, 4);
+  assert.equal(colourAt(shine, 50, 81), "");
+});
+
+test("the sky has stars, and far things that stand still while the eye turns", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(["         ", "         ", "         "], 10);
+  const moon = { angle: 0.2, high: 0.3, see: kit.d3.sprite(0, 0, 0, { circle: 8, colour: "#ffffee" }) };
+  const look = (angle, x = 15, o = {}) => plain(kit.tiles.look(map, { x, y: 15, angle }, { ...HALL_VIEW, far: [moon], ...o }));
+  const at = (list) => list.find((c) => c[0] === "circle" && c[4] === "#ffffee");
+  const ahead = at(look(0.2));
+  close([ahead[1], ahead[2]], [50, 50 - 50 * Math.tan(0.3)], 0.06);
+  close([ahead[3]], [4], 0.1);
+  assert.deepEqual(at(look(0.2, 75)), ahead, "walking brings it no nearer");
+  assert.ok(at(look(0.3))[1] < ahead[1], "turning right moves it to the left");
+  assert.equal(at(look(0.2 + Math.PI)), undefined, "behind the eye");
+  // Fog does not reach it.
+  assert.equal(at(look(0.2, 15, { fog: "#000000", fogEnd: 20 }))[4], "#ffffee");
+  const stars = (angle) => look(angle, 15, { far: [], stars: 100 }).filter((c) => c[0] === "circle");
+  assert.ok(stars(0).length > 5 && stars(0).length < 60 && stars(0).every((c) => c[2] < 50), "over the horizon only");
+  assert.deepEqual(stars(0), stars(0));
+  assert.notDeepEqual(stars(0), stars(1));
+  assert.deepEqual(stars(0), stars(Math.PI * 2), "all the way round is where it began");
+});
+
+test("a wall can slide open: rays pass where it has gone, and it takes its picture along", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(["#####", "#   #", "##D##", "#   #", "#####"], 10, "#D");
+  const door = kit.pixel.sprite(["brrr"], { r: "#ff0000", b: "#0000ff" });
+  // The door is 8 away and its tile from 19 to 81 on the board. Looking down the map its left end is on the right.
+  const gate = (open) => {
+    const list = plain(kit.tiles.look(map, { x: 25, y: 12, angle: Math.PI / 2 }, { ...HALL_VIEW, colours: { "#": "#808080" }, pictures: { D: door }, open: (hit) => (hit.ch === "D" ? open : 0) }));
+    return [25, 42, 58, 75].map((x) => ({ "#c70000": "door", "#0000c7": "edge" })[colourAt(list, x, 50)] ?? "gone");
+  };
+  assert.deepEqual(gate(0), ["door", "door", "door", "edge"]);
+  assert.deepEqual(gate(0.5), ["door", "edge", "gone", "gone"]);
+  assert.deepEqual(gate(1), ["gone", "gone", "gone", "gone"]);
+  assert.deepEqual(gate(undefined), gate(0));
+});
+
+test("the first-person view with everything on stays inside a frame's shapes, on the board, and quick", async () => {
+  const kit = await kitOf();
+  const rng = (a) => () => (a = (a * 16807) % 2147483647) / 2147483647;
+  const rand = rng(41);
+  const noise = kit.pixel.sprite(Array.from({ length: 16 }, () => Array.from({ length: 16 }, () => "abcd"[Math.floor(rand() * 4)]).join("")), { a: "#2f6a3a", b: "#3f8a4a", c: "#58a85c", d: "#244f2e" });
+  const map = kit.tiles.map(kit.tiles.maze(rand, 8, 8, { loops: 12 }), 10);
+  const options = {
+    width: 320, height: 240, colours: { "#": "#3f8a4a" }, pictures: { "#": noise }, ground: { " ": "#4a4458" }, shine: 0.4, ambient: "#30406a", stars: 120, fog: "#0a1030", fogEnd: 70,
+    lamps: Array.from({ length: 12 }, () => ({ x: rand() * map.w, y: rand() * map.h, high: 6, colour: "#ffb050", reach: 35 })),
+    far: [{ angle: 1, high: 0.5, see: kit.d3.sprite(0, 0, 0, { glow: 20, colour: "#ffffff" }) }],
+    things: [{ x: 15, y: 35, see: kit.d3.sprite(0, 4, 0, { glow: 6, colour: "#ffcc33" }) }],
+  };
+  let most = 0;
+  const from = Date.now();
+  for (let i = 0; i < 300; i++) {
+    const list = kit.tiles.look(map, { x: 10 + rand() * (map.w - 20), y: 10 + rand() * (map.h - 20), angle: rand() * 6.3 }, options);
+    most = Math.max(most, list.length);
+    for (const c of list) for (const v of c) assert.ok(typeof v === "string" ? v && !/NaN|undefined/.test(v) : Number.isFinite(v) && Math.abs(v) < 1e5, JSON.stringify(c));
+  }
+  assert.ok(most <= 3600, "room is left for the rest of the game: " + most);
+  assert.ok((Date.now() - from) / 300 < 40, "a frame takes " + (Date.now() - from) / 300 + " ms");
+});
+
+const mazeGame = () => {
+  const { factory, kit } = checks.loadGame(readFileSync(resolve(root, "templates/maze/game.js"), "utf8"), kitJs);
+  const rng = (a) => () => (a = (a * 16807) % 2147483647) / 2147483647;
+  return { game: factory({ mode: "dark", kit, data: "" }), kit, rng, hold: (want) => kit.bot.input({}, want) };
+};
+
+test("the maze template makes a game that passes, and its bot finds the way out", () => {
+  const code = readFileSync(resolve(root, "templates/maze/game.js"), "utf8");
+  assert.deepEqual(codeProblems(code), []);
+  const played = playProblems(code, kitJs);
+  assert.deepEqual(played.problems, []);
+  assert.ok(played.report.shapes < 2200, "half a frame's shapes are to spare: " + played.report.shapes);
+  const bot = checks.botProblems(code, kitJs);
+  assert.deepEqual(bot.problems, []);
+  assert.equal(bot.report.wins, bot.report.seeds, "its bot wins on every seed");
+  assert.deepEqual(svgProblems(readFileSync(resolve(root, "templates/maze/cover.svg"), "utf8")), []);
+  assert.equal(hasBot(code), true, "the card finds its bot");
+});
+
+test("the maze template: every maze has a way to the gate and nothing is lost inside a hedge", () => {
+  const { game, kit, rng } = mazeGame();
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = game.start(rng(seed * 7919));
+    const at = (p) => [Math.floor(p.x / s.map.size), Math.floor(p.y / s.map.size)];
+    const wall = (x, y) => kit.tiles.at(s.map, x, y) === "#";
+    const gate = kit.tiles.find(s.map, "D");
+    assert.equal(gate.length, 1);
+    assert.ok(kit.path.find(s.map.cols, s.map.rows, at(s.hero), [gate[0].cx, gate[0].cy], wall), "seed " + seed);
+    assert.ok(s.flies.length > 0 && s.flies.every((f) => !wall(...at(f))));
+  }
+});
+
+test("the maze template: up walks the way you look, right turns right, and a hedge stops you", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  const s = game.start(rng(5));
+  s.angle = 0;
+  s.turn = 0;
+  const from = s.hero.x;
+  for (let i = 0; i < 5; i++) game.step(s, hold({ up: true }), rng(1));
+  assert.ok(s.hero.x > from, "angle 0 walks right along the map");
+  const was = s.angle;
+  for (let i = 0; i < 10; i++) game.step(s, hold({ right: true }), rng(1));
+  assert.ok(s.angle > was);
+  // Whatever is held, the walker is never inside a hedge.
+  const r = rng(77);
+  for (let i = 0; i < 1500 && !s.over; i++) {
+    game.step(s, hold({ up: r() < 0.8, down: r() < 0.1, left: i % 90 < 20, right: i % 130 < 30 }), r);
+    assert.ok(kit.tiles.touching(s.hero, s.map).every((t) => t.ch !== "#"), "step " + i);
+  }
+});
+
+test("the maze template: a firefly feeds the lantern, a low wall stops a step but not a look, and the gate opens for the walker", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  const s = game.start(rng(5)), r = rng(1);
+  s.left = kit.steps(20);
+  s.flies.push({ x: s.hero.x + 2, y: s.hero.y + 2 });
+  game.step(s, hold({}), r);
+  assert.deepEqual([s.score, s.time], [10, 28]);
+  s.left = s.full;
+  s.flies.push({ x: s.hero.x + 2, y: s.hero.y + 2 });
+  game.step(s, hold({}), r);
+  assert.ok(s.left <= s.full, "never more than full");
+  const low = kit.tiles.find(s.map, "-");
+  assert.ok(low.length > 0);
+  for (const w of low) assert.ok(kit.physics.hits({ x: w.x + 3, y: w.y + 3, w: 4, h: 4 }, [{ x: w.x, y: w.y, w: 10, h: 10 }]).length && s.map.solid.includes("-"));
+  assert.equal(s.ajar, 0);
+  s.hero.x = s.gate.x - 7;
+  s.hero.y = s.gate.y + 3;
+  for (let i = 0; i < 60; i++) game.step(s, hold({}), r);
+  assert.equal(s.ajar, 1);
+});
+
+test("the maze template: the shade keeps to the paths and away from lamps, comes when it sees the walker, and drinks twelve seconds of light", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  for (let seed = 1; seed <= 8; seed++) {
+    const r = rng(seed * 313), s = game.start(r);
+    assert.equal(s.shade, null, "none in the first maze");
+    while (s.level === 1) game.step(s, hold(game.bot(s)), r);
+    assert.ok(s.shade);
+    s.left = s.full = kit.steps(999);
+    s.lamps.push({ x: s.hero.x + 2, y: s.hero.y + 2, kind: 0 });
+    let moved = 0;
+    for (let i = 0; i < 2400; i++) {
+      const was = { ...s.shade };
+      game.step(s, hold({}), r);
+      moved += kit.dist(was.x, was.y, s.shade.x, s.shade.y);
+      assert.ok(!"#-".includes(kit.tiles.at(s.map, Math.floor(s.shade.x / 10), Math.floor(s.shade.y / 10))), "in a hedge at " + i);
+      assert.equal(s.shade.hunting, false, "whoever stands by a lamp is safe");
+    }
+    assert.ok(moved > 50, "it wanders: " + moved);
+    assert.equal(s.left, kit.steps(999) - 2400, "and nothing but time was lost");
+  }
+  // In the open: straight to the walker, and away with some of the light.
+  const r = rng(99), s = game.start(r);
+  while (s.level === 1) game.step(s, hold(game.bot(s)), r);
+  s.lamps = [];
+  const open = [[1, 0], [0, 1]].find(([x, y]) => kit.tiles.at(s.map, 1 + x, 1 + y) === " " && kit.tiles.at(s.map, 1 + x * 2, 1 + y * 2) === " ");
+  s.shade = { x: 15 + open[0] * 20, y: 15 + open[1] * 20, to: null, hunting: false };
+  s.left = kit.steps(60);
+  game.step(s, hold({}), r);
+  assert.equal(s.shade.hunting, true);
+  assert.match(s.status, /shade/);
+  let n = 1;
+  while (s.left > kit.steps(50) && n++ < 300) game.step(s, hold({}), r);
+  assert.equal(s.left, kit.steps(60) - kit.steps(12) - n);
+  assert.ok(kit.dist(s.shade.x, s.shade.y, s.hero.x, s.hero.y) > 60, "it is gone for now");
+});
+
+test("the maze template: standing still loses when the time is up", () => {
+  const { game, rng, hold } = mazeGame();
+  const s = game.start(rng(3));
+  let n = 0;
+  while (!s.over && n < 36000) { game.step(s, hold({}), rng(1)); n++; }
+  assert.equal(s.over, true);
+  assert.notEqual(s.won, true);
+  assert.equal(s.score, 0);
+});
+
+test("the maze template: the scoreboard and the map are right from the first picture, and a hedge never fills the view from the middle of a path", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  const s = game.start(rng(5));
+  assert.deepEqual([s.level, s.time], [1, 60], "the first maze is level 1");
+  const mapped = (list) => plain(list).filter((c) => c[0] === "rect" && c[3] === c[4]).length;
+  const before = mapped(game.draw(s));
+  assert.ok(before > 3, "the hedges round the start are on the map");
+  game.step(s, hold({ a: true }), rng(1));
+  assert.ok(mapped(game.draw(s)) < before, "the action key hides the map");
+  // Looking straight at the hedge beside the path, there is sky over it and floor under it: a walker keeps their bearings.
+  for (let seed = 1; seed <= 20; seed++) {
+    const t = game.start(rng(seed * 101));
+    t.chart = false;
+    for (let a = 0; a < 6.3; a += 0.2) {
+      t.angle = a;
+      assert.equal(colourAt(plain(game.draw(t)), 160, 8), "", JSON.stringify([seed, a]));
+      const wall = kit.tiles.cast(t.seen, t.hero.x + 2, t.hero.y + 2, a);
+      assert.ok(120 + (3 * 120) / Math.tan((75 * Math.PI) / 360) / wall.distance < 232, JSON.stringify([seed, a, wall]));
+    }
+  }
+  // Out of the last gate: won, still level 3, and a mark for every maze.
+  let n = 0;
+  while (!s.over && n++ < 36000) game.step(s, hold(game.bot(s)), rng(1));
+  assert.deepEqual([s.won, s.level], [true, 3]);
+  assert.ok(s.score >= 300);
+});
