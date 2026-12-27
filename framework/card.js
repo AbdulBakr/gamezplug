@@ -15,6 +15,7 @@ const ID = /^[a-z][a-z0-9-]{1,39}$/;
 export const PAGE_GAMES = {
   "campus-gp": "c003e010ca3582ea22b0e4695cf75b18442431e5148e12bef074e05fe9272032",
   "canyon-glide-2": "800cb608db7b200dfcd5db03b8a38f7d34ff30843155235de1ffd16eb5bbb7ef",
+  "coral": "a747ac64d8d1a3e26595094f3a72ee24cb6c4329d67c445cbb5fe4c2b41fe718",
   "doha-summit-run": "d69d5fba61e58804a84c5c24d99237cb5738b7dd29c04a12499e44c34dc158ef",
   "lanyard-rush-2": "38df8b9dbbd619c5b6fad544b0d6c3a35cf3c568ce6d4ab70ed7e5d72d6e3a32",
   "queen-city-run": "08a838c5a11298562a3ebae32d306ec1214ba12629de655aeb8b33d652363780",

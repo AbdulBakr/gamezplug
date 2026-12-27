@@ -707,7 +707,7 @@ and [Lanyard Rush 2.0](../games/lanyard-rush-2/) a Three.js coaster, each with i
 control. The framework can run such a game as a **page of its own** in the same card. This is for maintainers: page code is not a pure function, so a pull request cannot bring one in alone.
 
 - The sources are in `pages/<id>/`. Its build writes `games/<id>/data.txt`: one line, `gamezplug-page 1 <hash of the
-  sources>`, then the whole program as one compressed script (gzip, base64), at most 400,000 characters. A test fails
+  sources>`, then the whole program as one compressed script (gzip, base64), at most 1,000,000 characters. A test fails
   when the sources changed and the build was not run.
 - `PAGE_GAMES` in [card.js](card.js) names the game and the SHA-256 of that `data.txt`. The checks refuse page code in
   any other game, and a `data.txt` that is not the one named.
@@ -723,7 +723,7 @@ control. The framework can run such a game as a **page of its own** in the same 
   and pictures must be inside the script.
 - `game.js` is still there and passes every check. It is what plays where the browser has no WebGL 2 or the page stops as
   it starts, so it should say so and still be a game. It gets `""` as `ctx.data`.
-- The directory card carries the page like any other data, so each page game makes every directory card up to 400 KB
+- The directory card carries the page like any other data, so each page game makes every directory card up to 1 MB
   larger. The script is unpacked and run only when the game is opened.
 
 ### Challenges

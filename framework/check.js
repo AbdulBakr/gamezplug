@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { PAGE_GAMES } from "./card.js";
 import { svgProblems } from "./svg.js";
 
-export const LIMITS = { code: 48_000, shapes: 4000, playSteps: 3600, playMs: 5000, botSteps: 36_000, botMs: 10_000, data: 256_000, images: 24, imageBytes: 256_000, page: 400_000 };
+export const LIMITS = { code: 48_000, shapes: 4000, playSteps: 3600, playMs: 5000, botSteps: 36_000, botMs: 10_000, data: 256_000, images: 24, imageBytes: 256_000, page: 1_000_000 };
 export const CATEGORIES = [
   { id: "action", name: "Action" },
   { id: "adventure", name: "Adventure" },

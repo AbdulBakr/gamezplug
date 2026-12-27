@@ -2190,7 +2190,7 @@ test("page games: only a game the framework names may hold a page, and only the 
   assert.deepEqual(pageProblems("my-game", "[words]\napple"), []);
   // The larger size is for a packed page alone: a script as it is, or anything after the first line, is refused.
   assert.match(dataProblems("gamezplug-page 1 0123456789abcdef\nalert(1)")[0], /packed page/);
-  assert.match(dataProblems("gamezplug-page 1 0123456789abcdef\nH4sI" + "A".repeat(LIMITS.page))[0], /at most 400000/);
+  assert.match(dataProblems("gamezplug-page 1 0123456789abcdef\nH4sI" + "A".repeat(LIMITS.page))[0], /at most 1000000/);
   assert.match(dataProblems("a".repeat(LIMITS.data + 1))[0], /at most 256000/);
 });
 
