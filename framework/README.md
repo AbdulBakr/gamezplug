@@ -723,8 +723,9 @@ control. The framework can run such a game as a **page of its own** in the same 
   and pictures must be inside the script.
 - `game.js` is still there and passes every check. It is what plays where the browser has no WebGL 2 or the page stops as
   it starts, so it should say so and still be a game. It gets `""` as `ctx.data`.
-- The directory card carries the page like any other data, so each page game makes every directory card up to 1 MB
-  larger. The script is unpacked and run only when the game is opened.
+- On the platform the page is loaded when the player opens the game. A directory card without `gamesUrl` carries the page
+  like any other data, so each page game makes that card up to 1 MB larger. The script is unpacked and run only when the
+  game is opened.
 
 ### Challenges
 
