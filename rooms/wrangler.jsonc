@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gamezplug-rooms",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  // The games that may open rooms: those with "rooms": true in their game.json.
+  "vars": { "GAMES": "campus-gp" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }],
+  // For each internet address, in a minute.
+  "ratelimits": [
+    { "name": "OPENING", "namespace_id": "4901", "simple": { "limit": 20, "period": 60 } },
+    { "name": "JOINING", "namespace_id": "4902", "simple": { "limit": 100, "period": 60 } }
+  ]
+}

@@ -102,7 +102,7 @@ const SHAPES = {}; // shared by every car, kept for the life of the page
 const shapes = (fine) => (SHAPES[fine] ??= { body: shell(fine), front: wheelGeo(0.29, fine), rear: wheelGeo(0.375, fine), ground: new THREE.PlaneGeometry(2.7, 6.2).rotateX(-Math.PI / 2) });
 
 const PAINTWORK = /* glsl */ `
-varying vec3 vP; varying float vM; uniform vec3 uMain, uTrim, uDark, uHelm, uLit; uniform float uSpin, uHeat, uWet, uNight; uniform sampler2D uNoise; uniform vec3 uSkyTop, uSkyMid, uHorizon, uSunCol; uniform vec4 uCar; uniform vec2 uBeamDir;
+varying vec3 vP; varying float vM; uniform vec3 uMain, uTrim, uDark, uHelm, uLit; uniform float uFade, uSpin, uHeat, uWet, uNight; uniform sampler2D uNoise; uniform vec3 uSkyTop, uSkyMid, uHorizon, uSunCol; uniform vec4 uCar; uniform vec2 uBeamDir;
 float mRough, mMetal, mCoat; vec3 mGlow;
 float cut(float d) { float w = fwidth(d) + 1e-5; return smoothstep(-w, w, d); }
 vec3 livery(vec3 p) {
@@ -147,12 +147,12 @@ vec3 mirror(vec3 rd) {
   s += uSunCol * (1.0 - uNight) * (1.0 - uWet) * (pow(max(dot(rd, uSunDir), 0.0), 900.0) * 60.0 + pow(max(dot(rd, uSunDir), 0.0), 60.0) * 0.8); if (uNight > 0.0) { float ph = fract(uCar.x / 34.0) * 34.0; for (int i = 0; i < 2; i++) { vec3 l = normalize(vec3(uBeamDir.x * (float(i) * 34.0 - ph), 7.0, uBeamDir.y * (float(i) * 34.0 - ph))); s += vec3(1.0, 0.82, 0.55) * uNight * pow(max(dot(rd, l), 0.0), 90.0) * 7.0; } } return s;
 }`;
 function carMaterial(L, env) {
-  const own = { uMain: { value: new THREE.Color(L.main) }, uTrim: { value: new THREE.Color(L.trim) }, uDark: { value: new THREE.Color(L.dark) }, uHelm: { value: new THREE.Color(L.helmet) }, uLit: { value: new THREE.Color(L.glow) }, uSpin: { value: 0 }, uHeat: { value: 0 } };
+  const own = { uMain: { value: new THREE.Color(L.main) }, uTrim: { value: new THREE.Color(L.trim) }, uDark: { value: new THREE.Color(L.dark) }, uHelm: { value: new THREE.Color(L.helmet) }, uLit: { value: new THREE.Color(L.glow) }, uSpin: { value: 0 }, uHeat: { value: 0 }, uFade: { value: 1 } };
   const m = hook(new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.9 }), (sh) => {
     Object.assign(sh.uniforms, own); for (const k of ["uNight", "uWet", "uCar", "uBeamDir"]) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float aM; varying vec3 vP; varying float vM;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position; vM = aM;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <fog_pars_fragment>", "#include <fog_pars_fragment>\n" + PAINTWORK)
-      .replace("#include <color_fragment>", "diffuseColor.rgb = material(vP);").replace("#include <roughnessmap_fragment>", "float roughnessFactor = mRough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = mMetal;")
+      .replace("#include <color_fragment>", "if (uFade < 0.99 && uFade <= fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard; diffuseColor.rgb = material(vP);").replace("#include <roughnessmap_fragment>", "float roughnessFactor = mRough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = mMetal;")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += mGlow;")
       .replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * uNight * 0.09; if (mCoat > 0.0) { vec3 wn = inverseTransformDirection(normal, viewMatrix), vd = normalize(vFogPos - cameraPosition); if (uWet > 0.0) { vec4 q = texture2D(uNoise, vP.xz * 1.7 + vP.y * 1.3 + vec2(0.0, uCar.x * 0.002)); wn = normalize(wn + (vec3(q.b, q.a, q.r) - 0.5) * 0.35 * uWet); }
         float fr = 0.07 + 0.93 * pow(1.0 - clamp(dot(-vd, wn), 0.0, 1.0), 5.0); outgoingLight = outgoingLight * (1.0 - fr * min(mCoat, 1.0) * 0.7) + mirror(reflect(vd, wn)) * fr * mCoat; }
@@ -184,6 +184,8 @@ export class Car {
   }
   /** v m/s, steer -1 to 1, brake 0 to 1, boost 0 to 1, night 0 to 1. */
   animate(dt, { v = 0, steer = 0, brake = 0, boost = 0, lock = 0 }) { const own = this.mat.userData.own; if (own) { own.uSpin.value = Math.min(1, Math.max(0, (v - 3) / 12)) * (1 - lock); own.uHeat.value += (brake * Math.min(1, v / 40) - own.uHeat.value) * Math.min(1, dt * (brake > 0.3 ? 2.2 : 0.7)); } this.spin -= (v / 0.335) * dt * (1 - lock); this.steerA += (steer * 0.36 - this.steerA) * Math.min(1, dt * 14); for (const w of this.wheels) { w.m.rotation.x = this.spin; if (w.front) w.steer.rotation.y = -this.steerA; } if (this.tail) { this.tail.color.set("#ff2a1a").multiplyScalar(0.7 + brake * 7); this.glow.color.set(this.L.glow).multiplyScalar(0.9 + boost * 5); } }
+  /** How much of the car shows, 0 to 1: a car driven through thins out instead of filling the view. */
+  fade(k) { const u = this.mat.userData.own; if (!u || u.uFade.value === k) return; u.uFade.value = k; this.group.visible = k > 0.02; const all = k > 0.6; for (const c of this.tilt.children) if (c !== this.body) c.visible = all; }
   at(x, y, z, out) { return this.tilt.localToWorld(out.set(x, y, z)); }
   dispose() { this.scene.remove(this.group); for (const t of this.trash) t.dispose(); }
 }
