@@ -10,9 +10,10 @@ export const TIMES = [
   { id: "day", name: "Class day", note: "Clear Carolina morning", sun: [-0.55, 0.72, 0.42], top: "#1f62b8", mid: "#6fb0e6", hor: "#d9ebf2", ridge: "#6f8f8a", fog: "#bcd6e2", fogSun: "#fff2d8", sunCol: "#fff1d6", cloud: "#ffffff", clouds: 0.5, stars: 0, sunI: 3.0, sky: "#a9cdf0", ground: "#6d7a4c", hemi: 1.35, night: 0, den: 0.00105, grade: [1.16, 1.14, 1.1] },
   { id: "gold", name: "Golden hour", note: "Low sun, long shadows", sun: [-0.86, 0.27, 0.36], top: "#34538f", mid: "#d99a78", hor: "#ffc98a", ridge: "#6a5a68", fog: "#e0b190", fogSun: "#ffcf8a", sunCol: "#ffb469", cloud: "#ffd9b8", clouds: 0.56, stars: 0, sunI: 3.3, sky: "#b9b8d8", ground: "#8a7050", hemi: 1.6, night: 0.35, den: 0.0013, grade: [1.14, 1.09, 1.03] },
   { id: "night", name: "Under the lights", note: "Night race, lit campus", sun: [0.45, 0.6, -0.5], top: "#050b1c", mid: "#0f1f3f", hor: "#2c3d63", ridge: "#0a1220", fog: "#16233d", fogSun: "#2a3c60", sunCol: "#8fb0e8", cloud: "#26344f", clouds: 0.4, stars: 1, sunI: 1.5, sky: "#6f8fc4", ground: "#4a4a40", hemi: 1.5, night: 1, den: 0.0013, grade: [1.05, 1.06, 1.1] },
+  { id: "rain", name: "Rain", note: "Wet track, a fifth less grip", sun: [-0.45, 0.7, 0.45], top: "#59676f", mid: "#7f8d94", hor: "#a7b2b5", ridge: "#57666a", fog: "#94a2a6", fogSun: "#aab4b4", sunCol: "#c9d3d8", cloud: "#8b979d", clouds: 0.95, stars: 0, sunI: 0.8, sky: "#a9b8c2", ground: "#5a6350", hemi: 1.75, night: 0.3, den: 0.0026, grade: [1.08, 1.1, 1.12], wet: 1 },
 ];
 const C = (h) => new THREE.Color(h), V = new THREE.Vector3(), D = new THREE.Vector3();
-Object.assign(U, { uCar: { value: new THREE.Vector4() }, uGuide: { value: 0 }, uLap: { value: 1 }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector2() } });
+Object.assign(U, { uCar: { value: new THREE.Vector4() }, uGuide: { value: 0 }, uLap: { value: 1 }, uWet: { value: 0 }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector2() } });
 
 const LIGHTS = /* glsl */ `
 uniform float uNight; uniform vec4 uBeam; uniform vec2 uBeamDir;
@@ -30,7 +31,7 @@ export class Campus {
   setQuality(q) { this.q = q; const s = this.sun.shadow, r = q.shadowRange; if (s.mapSize.x !== q.shadow) { s.mapSize.set(q.shadow, q.shadow); s.map?.dispose(); s.map = null; } Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 700 }); s.camera.updateProjectionMatrix(); this.fence.visible = !q.low; this.dirty = true; }
   setTime(i) {
     const t = TIMES[i]; this.t = t; SUN_DIR.set(...t.sun).normalize(); const set = (u, h) => U[u].value.set(h); set("uSkyTop", t.top); set("uSkyMid", t.mid); set("uHorizon", t.hor); set("uRidge", t.ridge); set("uFogCol", t.fog); set("uFogSun", t.fogSun); set("uSunCol", t.sunCol); set("uCloud", t.cloud);
-    U.uCloudAmt.value = t.clouds; U.uStars.value = t.stars; U.uFogDen.value = t.den; U.uFogY.value = -30; U.uNight.value = t.night; this.sun.color.set(t.sunCol); this.sun.intensity = t.sunI; this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
+    U.uCloudAmt.value = t.clouds; U.uStars.value = t.stars; U.uFogDen.value = t.den; U.uFogY.value = -30; U.uNight.value = t.night; U.uWet.value = t.wet ?? 0; this.sun.color.set(t.sunCol); this.sun.intensity = t.sunI; this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
   }
 
   // ---- lie of the land ----
@@ -59,7 +60,7 @@ export class Campus {
       sh.uniforms.uPads = { value: P.map((p) => new THREE.Vector2(p.s, p.x)) };
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aR; attribute float aK; varying vec4 vR; varying float vK;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvR = aR; vK = aK;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-        uniform sampler2D uNoise; uniform float uTime, uGuide, uLap; uniform vec4 uCar; uniform vec2 uPads[4]; varying vec4 vR; varying float vK; vec3 roadGlow; ${LIGHTS}
+        uniform sampler2D uNoise; uniform float uTime, uGuide, uLap, uWet; uniform vec3 uSkyTop, uSkyMid, uHorizon; uniform vec4 uCar; uniform vec2 uPads[4]; varying vec4 vR; varying float vK; vec3 roadGlow; ${LIGHTS}
         float band(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }`)
         .replace("#include <color_fragment>", `
         float x = vR.x, s = vR.y, ax = abs(x), wx = fwidth(x) + 1e-3, ws = fwidth(s) + 1e-3; roadGlow = vec3(0.0);
@@ -73,8 +74,14 @@ export class Campus {
         float chk = step(0.5, fract(floor(ds / 0.9) * 0.5 + floor(x / 0.9 + 100.0) * 0.5)); col = mix(col, mix(vec3(0.03), vec3(0.85), chk), band(ds, 0.0, 1.8, ws) * on);
         float gi = floor(-ds / 8.0), gs = -ds - gi * 8.0, gx = mod(gi, 2.0) < 0.5 ? -2.6 : 2.6; if (ds < -1.0 && gi < 6.0) { float bx2 = abs(x - gx); col = mix(col, vec3(0.8), max(band(gs, 1.2, 1.42, ws) * step(bx2, 1.25), band(bx2, 1.12, 1.26, wx) * step(gs, 3.6) * step(1.2, gs))); }
         for (int i = 0; i < 4; i++) { float u = s - uPads[i].x, w = abs(x - uPads[i].y); if (u > -0.5 && u < 11.5 && w < 1.9) { float in_ = band(u, 0.0, 11.0, ws) * (1.0 - smoothstep(1.6, 1.7, w)); float ch = smoothstep(0.35, 0.5, abs(fract(u * 0.36 - w * 0.36 - uTime * 1.4) - 0.5) * 2.0 - 0.1); float rim = max(smoothstep(1.4, 1.5, w), 1.0 - step(0.25, min(u, 11.0 - u))); col = mix(col, vec3(0.02, 0.05, 0.04), in_ * 0.7); roadGlow += vec3(0.12, 1.25, 0.62) * in_ * max(ch * 0.75, rim) * (0.8 + 0.6 * uNight); } }
-        if (uGuide > 0.0) { float u = mod(s - uCar.x, uLap); if (u > 9.0 && u < 150.0) { float need = uCar.y - 0.0, r = sqrt(max(0.0, vR.w * vR.w + 0.0)); float over = need - r; vec3 gc = over > 5.0 ? vec3(1.5, 0.10, 0.05) : over > 0.0 ? vec3(1.4, 0.75, 0.08) : vec3(0.08, 0.8, 0.42); float w = abs(x - vR.z), dash = smoothstep(0.4, 0.5, abs(fract(s * 0.25 + w * 0.32) - 0.5) * 2.0) ; float g2 = (1.0 - smoothstep(0.42, 0.42 + wx, w)) * dash * smoothstep(9.0, 22.0, u) * smoothstep(150.0, 90.0, u) * uGuide; col *= 1.0 - g2 * 0.6; roadGlow += gc * g2 * 0.62; } }
+        if (uGuide > 0.0) { float u = mod(s - uCar.x, uLap); if (u > 9.0 && u < 150.0) { float need = uCar.y - 0.0, r = sqrt(max(0.0, vR.w * vR.w + 0.0)); r *= 1.0 - 0.1 * uWet; float over = need - r; vec3 gc = over > 5.0 ? vec3(1.5, 0.10, 0.05) : over > 0.0 ? vec3(1.4, 0.75, 0.08) : vec3(0.08, 0.8, 0.42); float w = abs(x - vR.z), dash = smoothstep(0.4, 0.5, abs(fract(s * 0.25 + w * 0.32) - 0.5) * 2.0) ; float g2 = (1.0 - smoothstep(0.42, 0.42 + wx, w)) * dash * smoothstep(9.0, 22.0, u) * smoothstep(150.0, 90.0, u) * uGuide; col *= 1.0 - g2 * 0.6; roadGlow += gc * g2 * 0.62; } }
+        if (uWet > 0.0) { // a film of water: darker, and the sky lies in it, broken by the rain and by the dry line
+          float pud = smoothstep(0.40, 0.66, n1 * 0.7 + n3 * 0.35 + 0.12 * smoothstep(3.0, 6.4, ax)), film = uWet * mix(0.45, 1.0, pud); vec3 vd = normalize(vFogPos - cameraPosition);
+          vec4 rip = texture2D(uNoise, vFogPos.xz * 0.45 + vec2(uTime * 0.37, uTime * 0.21)); vec3 wn = normalize(vec3((rip.b - 0.5) * 0.22, 1.0, (rip.a - 0.5) * 0.22)), rd = reflect(vd, wn); float fr = 0.04 + 0.96 * pow(1.0 - max(0.0, dot(-vd, wn)), 5.0);
+          vec3 sky = mix(uHorizon, uSkyMid, smoothstep(0.0, 0.3, rd.y)); sky = mix(sky, uSkyTop, smoothstep(0.2, 0.8, rd.y)); float trees = smoothstep(0.10, 0.03, rd.y + (n1 - 0.5) * 0.06); sky = mix(sky, vec3(0.05, 0.075, 0.05), trees * 0.55);
+          col *= 1.0 - 0.5 * film; roadGlow += sky * fr * film * 1.15; }
         diffuseColor.rgb = col;`)
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.34, uWet);")
         .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += roadGlow + diffuseColor.rgb * uNight * (vec3(1.0, 0.80, 0.52) * lampPool(s, x) * 7.5 + vec3(0.9, 0.95, 1.0) * beam(vFogPos) * 5.0);");
     }, "road"); this.mesh(g, m, false);
   }

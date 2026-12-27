@@ -13,13 +13,21 @@ const ID = /^[a-z][a-z0-9-]{1,39}$/;
  * data.txt that was reviewed, so neither a contribution nor a change to a game folder alone can bring page code in.
  */
 export const PAGE_GAMES = {
-  "campus-gp": "b319a3e634f7f5a401e2a3cd1758849ae4827e8b22c7ce9bc5476b6b6543cf05",
+  "campus-gp": "c003e010ca3582ea22b0e4695cf75b18442431e5148e12bef074e05fe9272032",
   "canyon-glide-2": "800cb608db7b200dfcd5db03b8a38f7d34ff30843155235de1ffd16eb5bbb7ef",
   "doha-summit-run": "d69d5fba61e58804a84c5c24d99237cb5738b7dd29c04a12499e44c34dc158ef",
   "lanyard-rush-2": "38df8b9dbbd619c5b6fad544b0d6c3a35cf3c568ce6d4ab70ed7e5d72d6e3a32",
   "queen-city-run": "08a838c5a11298562a3ebae32d306ec1214ba12629de655aeb8b33d652363780",
   "urban-living-run": "7b78a9b3b3dcad2bcadcfe7177b3fbd38a0747da3313875850f3b0307d0c9700",
 };
+
+/**
+ * A challenge code (framework/README.md, "Challenges"): what one player gives another, such as a lap to race. It comes
+ * from outside, so it is short, of plain characters, and only ever handed to the game as text. Returns it, or "".
+ */
+export const challengeCode = (v) => (typeof v === "string" && /^[A-Za-z0-9._~-]{4,600}$/.test(v.trim()) ? v.trim() : "");
+/** Whether a game takes one: a page game that says so in game.json. */
+export const takesChallenge = (g) => g.challenge === true && Object.hasOwn(PAGE_GAMES, g.id);
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const FONT = /^[A-Za-z0-9 ,"'-]{2,120}$/;
@@ -254,7 +262,7 @@ export function cardData(bundle, opts = {}) {
     // A game that talks with the assistant: the questions it may ask (game.json chat).
     ...(g.chat ? { chat: { asks: g.chat.asks } } : {}),
     // A page game (PAGE_GAMES): the card runs the page in its data.txt, and game.js only where it cannot.
-    ...(Object.hasOwn(PAGE_GAMES, g.id) && /^gamezplug-page 1 /.test(g.data ?? "") ? { page: true } : {}),
+    ...(Object.hasOwn(PAGE_GAMES, g.id) && /^gamezplug-page 1 /.test(g.data ?? "") ? { page: true, ...(g.challenge === true ? { challenge: true } : {}) } : {}),
   }));
   const ids = new Set(games.map((g) => g.id));
   return {

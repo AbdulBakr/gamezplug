@@ -1,7 +1,14 @@
 # Campus Grand Prix
 
 A 3D race with electric formula cars on a street circuit through the UNC Charlotte campus: five rivals, one to three
-laps, a time trial with a ghost, a battery to charge and spend, three times of day and three cameras.
+laps, a battery to charge and spend, day, evening, night and rain, and three cameras.
+
+- **Challenges.** A best lap becomes a code of about 160 characters (`dare.js`) that a friend can paste into the game or
+  give to the chat, and race as a ghost ([Challenges](../../framework/README.md#challenges)). It holds the lap, the car
+  number and the livery, and nothing about the player.
+- **Competition weekend.** Acceleration, autocross, endurance and efficiency, with Formula SAE's points and the shape of
+  its scoring (`weekend.js`). The distances, the reference times and the other teams' points are the game's own.
+- **Setup.** Wings, gearing, battery and regen braking (`drive.js`), each with a cost, so the best car differs by event.
 
 It is an unofficial fan game made with the 49ers Racing EV student team in mind. It is not made or endorsed by the
 university or the team. It names places and the team in plain text and uses no logos. The campus is shortened for
