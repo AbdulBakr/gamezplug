@@ -2,7 +2,7 @@
 // and the browser (the website's player). It shows the directory (search, categories, featured, recently added,
 // every game and the standalone plug-ins), a game's page (artwork, description, how to play) and the game itself,
 // run by runtime.js. framework/card.js builds the page around it with the catalog in CARD (data) and the games' code
-// in GAMES (functions). Everything a game or a contributor wrote is drawn as text.
+// in GAMES (functions): all of them, or each one once the player opens it (CARD.load). Everything a game or a contributor wrote is drawn as text.
 (function () {
   "use strict";
   var D = window.CARD;
@@ -568,7 +568,71 @@
     };
   }
 
+  // ---- Loading a game ----
+  // A directory card given an address for its games (D.load, card.js gamesTarget) holds none of them: a game is loaded
+  // when its page or its board is opened, once. It comes as a script from that address, the one origin the card's CSP
+  // allows; where the host does not allow it, an MCP Apps host reads the same script from the server as a resource.
+  var loads = {};
+  var drawn = 0;
+  var LOAD_MS = 30000;
+  function loaded(id) {
+    return !D.load || Object.prototype.hasOwnProperty.call(GAMES, id);
+  }
+  function byAddress(g) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.crossOrigin = "anonymous";
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error("The game did not load.")); };
+      s.src = D.load + "/" + encodeURIComponent(g.id) + ".js?v=" + encodeURIComponent(g.v || "");
+      document.head.appendChild(s);
+    });
+  }
+  function byHost(g) {
+    if (!mcp) return Promise.reject(new Error("The game did not load."));
+    return request("resources/read", { uri: "ui://games/play/" + g.id + ".js" }).then(function (r) {
+      var c = r && r.contents && r.contents[0];
+      if (!c || typeof c.text !== "string") throw new Error("The game did not load.");
+      var s = document.createElement("script");
+      s.textContent = c.text;
+      document.head.appendChild(s);
+      s.remove();
+    });
+  }
+  function loadGame(g) {
+    if (loaded(g.id)) return Promise.resolve();
+    if (!loads[g.id]) {
+      loads[g.id] = new Promise(function (resolve, reject) {
+        var late = setTimeout(function () { reject(new Error("The game took too long to load.")); }, LOAD_MS);
+        byAddress(g).catch(function () { return byHost(g); }).then(function () {
+          clearTimeout(late);
+          if (loaded(g.id)) resolve();
+          else reject(new Error("The game did not start."));
+        }, function (e) {
+          clearTimeout(late);
+          reject(e);
+        });
+      });
+      // A game that did not load is asked for again the next time it is opened.
+      loads[g.id].catch(function () { delete loads[g.id]; });
+    }
+    return loads[g.id];
+  }
+  function loading(g, failed) {
+    return (
+      '<div class="loading" data-theme="' + esc(g.theme) + '">' + cover(g, "page-art") + "<h1>" + esc(g.name) + "</h1>" +
+      (failed
+        ? '<p>The game did not load. Check your connection and try again.</p><div class="actions"><button class="btn primary" data-retry>Try again</button>' +
+          (D.site.url ? '<button class="btn" data-href="' + esc(D.site.url + "/games/" + g.id) + '">Play on the website</button>' : "") +
+          '<button class="btn" data-back>All games</button></div>'
+        : '<p>Loading the game</p><span class="load-bar" aria-hidden="true"></span>') +
+      "</div>"
+    );
+  }
+
   function render() {
+    // What is drawn now: a game that arrives after the player went elsewhere draws nothing.
+    var turn = ++drawn;
     // A page game is not started again by a host that repeats the result it was opened with.
     if (player && player.page && state.view === "play" && state.game === player.page && !noPage[player.page] && (!state.challenge || state.challenge === player.challenge)) return;
     if (player) {
@@ -577,7 +641,17 @@
     }
     document.documentElement.setAttribute("data-mode", theme());
     var g = state.game && byId[state.game];
-    if (state.view === "play" && g && canPage(g)) {
+    if (state.view === "play" && g && !loaded(g.id)) {
+      app.innerHTML = loading(g, false);
+      loadGame(g).then(function () {
+        if (turn === drawn) render();
+      }, function (e) {
+        crashReport("error", e);
+        if (turn !== drawn) return;
+        app.innerHTML = loading(g, true);
+        setTimeout(tellHeight, 0);
+      });
+    } else if (state.view === "play" && g && canPage(g)) {
       player = pagePlayer(g);
     } else if (state.view === "play" && g) {
       // The play screen is the game's layout: render(ctx) returns HTML with slots, and the live game's parts go in them.
@@ -626,6 +700,8 @@
       }
     } else if (state.view === "detail" && g) {
       app.innerHTML = '<div data-theme="' + esc(g.theme) + '">' + part(g, "header") + detail(g) + part(g, "footer") + "</div>";
+      // The player chose this game: it loads while they read, so Play opens it at once.
+      loadGame(g).catch(function () {});
     } else {
       state.view = "directory";
       app.innerHTML = directory();
@@ -635,7 +711,7 @@
 
   // ---- Taps ----
   app.addEventListener("click", function (e) {
-    var t = e.target && e.target.closest ? e.target.closest("[data-play],[data-open],[data-back],[data-tab],[data-cat],[data-href],[data-say],[data-lay]") : null;
+    var t = e.target && e.target.closest ? e.target.closest("[data-play],[data-open],[data-back],[data-retry],[data-tab],[data-cat],[data-href],[data-say],[data-lay]") : null;
     if (!t) return;
     // A layout's own state: data-lay="key:value;key2:value2" (an empty value clears it), then the layout is drawn again.
     if (t.hasAttribute("data-lay")) {

@@ -6,7 +6,7 @@
 //   const server = createServer(bundle, { kind: "directory" });
 //   const { status, body, headers } = await server.handle(jsonBody, { userAgent });
 
-import { cardHtml, challengeCode, crashTarget, hasBot, takesChallenge } from "./card.js";
+import { cardHtml, challengeCode, crashTarget, gameJs, gamesTarget, hasBot, hash, takesChallenge } from "./card.js";
 
 export const PROTOCOL = "2025-06-18";
 /** The versions that open with initialize. */
@@ -29,16 +29,6 @@ const FILLER = ["a", "an", "the", "and", "or", "of", "for", "to", "with", "in", 
 /** The words of a search that count. */
 export const searchWords = (q) => norm(q).split(" ").filter((w) => w && !FILLER.includes(w));
 
-/** A short stable hash (FNV-1a) of the card, so a new catalog is a new resource address hosts read again. */
-export function hash(text) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
-}
-
 const CODE_ABC = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /** Whether a code is one a game made (kit.js chatPack): its last two characters are the sum of the others. */
 export function chatCodeOk(code) {
@@ -54,7 +44,9 @@ export function chatCodeOk(code) {
  * pluginUrl(id) (a game's own plug-in address, for the Plug-ins tab), plugins (other standalone gaming plug-ins:
  * { name, summary, url, page }), icons (the server's icons: [{ src, mimeType, sizes }]), stage ("prod", "test" or
  * "preview"), log(event), crash ({ url, test }: where the card reports its own errors, card.js crashTarget; the
- * card's CSP then allows images from that origin and nothing else).
+ * card's CSP then allows that origin for images and scripts and nothing else), gamesUrl (where the directory's card
+ * loads a game from when the player opens it, card.js gamesTarget: <gamesUrl>/<id>.js answers with card.js gameJs;
+ * without it the card carries every game. A game's own plug-in always carries its game).
  *
  * Every tool result carries the facts as data (structuredContent, described by the tool's outputSchema) as well as
  * the view the card opens, so an agent can reason over the games, and a host that shows no card still gets each
@@ -73,14 +65,16 @@ export function createServer(bundle, opts = {}) {
         ...bundle.games.map((g) => ({ name: g.name, summary: g.summary, url: opts.pluginUrl ? opts.pluginUrl(g.id) : `/plugin/${g.id}`, page: opts.siteUrl ? `${opts.siteUrl}/games/${g.id}` : "" })),
         ...(opts.plugins ?? bundle.plugins ?? []),
       ];
-  const html = cardHtml(bundle, { games, single: Boolean(one), siteName, siteUrl: opts.siteUrl ?? "", plugins, siteTheme: one?.theme, crash: opts.crash });
+  const load = one ? null : gamesTarget(opts.gamesUrl);
+  const html = cardHtml(bundle, { games, single: Boolean(one), siteName, siteUrl: opts.siteUrl ?? "", plugins, siteTheme: one?.theme, crash: opts.crash, gamesUrl: load ?? undefined });
   const key = `${one ? one.id : "directory"}-${hash(html)}`;
   const uri = { sky: `ui://games/${key}.html`, app: `ui://games/${key}.app.html` };
-  // The card loads nothing from anywhere, except the picture its error report is (card-ui.js), from the crash
-  // address's origin when the server gave one.
+  // The card loads nothing from anywhere, except the game the player opens and the picture its error report is
+  // (card-ui.js), from the origins of the addresses the server gave for them. A game is loaded as a script and not
+  // fetched: ChatGPT lets a card load from the resource domains it names, and has ignored its connect domains.
   const crash = crashTarget(opts.crash, bundle.commit);
-  const reportTo = crash ? [new URL(crash.url).origin] : [];
-  const csp = { connectDomains: [], resourceDomains: reportTo };
+  const loadFrom = [...new Set([load, crash?.url].filter(Boolean).map((u) => new URL(u).origin))];
+  const csp = { connectDomains: [], resourceDomains: loadFrom };
   // ChatGPT reads ui.resourceUri as well as openai/outputTemplate. Pointed at the MCP Apps card, the card timed out
   // there. So ChatGPT (it names itself in its user agent) gets the skybridge card under both keys, as BizPlug's
   // plug-ins do, and every other host (Claude and other MCP Apps hosts) gets the MCP Apps card. See isChatGpt.
@@ -329,12 +323,16 @@ export function createServer(bundle, opts = {}) {
                 "openai/widgetPrefersBorder": true,
                 // The card opens in the chat, and on a phone asks for full screen (card-ui.js phoneFull).
                 "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] },
-                "openai/widgetCSP": { connect_domains: [], resource_domains: reportTo },
+                "openai/widgetCSP": { connect_domains: [], resource_domains: loadFrom },
                 "openai/widgetDescription": "A games card: the directory, a game's page or the game itself with its score, pause and restart. It already shows what the tool returned: add one short line at most.",
                 ui: { prefersBorder: true, csp },
               },
             }],
           });
+        // One game's script, for a card whose host does not let it load the game's address (card-ui.js loadGame).
+        const wanted = load && /^ui:\/\/games\/play\/([a-z][a-z0-9-]{1,39})\.js$/.exec(asked)?.[1];
+        const g = wanted && games.find((x) => x.id === wanted);
+        if (g) return ok(id, { contents: [{ uri: asked, mimeType: "text/javascript", text: gameJs(g) }] });
         return err(id, -32002, `Resource not found: ${String(params.uri ?? "")}`);
       }
       case "tools/call": {

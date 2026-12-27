@@ -408,3 +408,41 @@ h3 {
 .lay [data-slot="stage"] .g-stage {
   margin: 0 auto;
 }
+
+/* A game on its way (card-ui.js loadGame). */
+.loading {
+  text-align: center;
+}
+.loading .page-art {
+  margin-bottom: 16px;
+}
+.loading .actions {
+  justify-content: center;
+}
+.load-bar {
+  display: block;
+  width: 160px;
+  height: 3px;
+  margin: 12px auto 0;
+  overflow: hidden;
+  background: var(--line);
+}
+.load-bar::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--a1);
+  animation: load-slide 1.1s ease-in-out infinite alternate;
+}
+@keyframes load-slide {
+  to {
+    transform: translateX(150%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar::after {
+    width: 100%;
+    animation: none;
+  }
+}

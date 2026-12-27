@@ -31,9 +31,10 @@ Games are code from contributors that runs inside other people's chats. Several 
 4. **Review.** A maintainer reads every game before it is merged. CODEOWNERS keeps the framework, the featured list
    and the workflows to maintainers.
 5. **The page it runs in.** In ChatGPT and Claude the card runs in the host's sandboxed frame with no network
-   (`connectDomains: []`). Where the server gave the card an address for its own error reports, the card may load
-   images from that one origin, the platform's own, and nothing else (framework/README.md, "Errors the card
-   reports"); a game cannot use it, since it cannot name the page. On the website each game runs in its own sandboxed frame (`sandbox="allow-scripts"`, no
+   (`connectDomains: []`). Where the server gave the card an address for its own error reports, or one to load
+   a game from when the player opens it, the card may load images and scripts from that origin, the platform's own, and
+   nothing else (framework/README.md, "Errors the card reports" and "Games loaded when they are opened"); a game cannot
+   use it, since it cannot name the page. On the website each game runs in its own sandboxed frame (`sandbox="allow-scripts"`, no
    same origin) with a Content Security Policy that allows no network, no frames and no forms.
 6. **Page games are the exception, and are named.** A few games run as a page of their own instead of a pure function
    (framework/README.md, "Page games"). That code can use the browser, so layers 1 to 3 do not hold it: it is reviewed
