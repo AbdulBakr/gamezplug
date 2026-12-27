@@ -1,0 +1,35 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "coral",
+  "name": "Coral",
+  "summary": "An open beach town in 3D: ride a dirt bike to the car park, take any car, and drive the coast, the city and the old road.",
+  "description": "Wake up on the beach at Coral and go where you like. Ride the dirt bike or the scooter to the car park, take any car you see, cruise the seafront, drive between the downtown towers, or follow the old road through the autumn trees at sunset. Change the time of day, turn on the radio, and dance at the beach club when the lights come on.\n\nWant something to do? Beach day is a gentle list: stock up at Pelican Mart, set up your umbrella, ride through the rings, photograph the tiger and watch the sun go down.\n\nCoral is by Kyron-k7. This is a smaller edition of the original, made to fit a chat, with fewer cars and its own radio. It needs a browser with WebGL 2; elsewhere a simple coast drive plays instead.",
+  "category": "simulation",
+  "tags": ["3d", "open-world", "driving", "beach", "keyboard", "touch"],
+  "author": { "name": "Kyron-k7", "github": "Kyron-k7", "url": "https://github.com/Kyron-k7/Coral" },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Explore the coast your own way, or finish the beach day.",
+    "controls": [
+      { "keys": "W A S D or arrows", "does": "Walk or drive" },
+      { "keys": "Mouse", "does": "Look around" },
+      { "keys": "E", "does": "Get in, get out, use" },
+      { "keys": "Space", "does": "Jump, or handbrake in a car" },
+      { "keys": "J", "does": "Beach day on or off" },
+      { "keys": "T", "does": "Time of day" }
+    ],
+    "tips": [
+      "On a phone, use the stick to move, Use to get in, and drag the picture to look around.",
+      "Drive the old road starts you in a car at sunset.",
+      "If the picture stutters, choose Fast graphics on the start screen."
+    ]
+  },
+  "theme": "synthwave",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 15,
+  "art": { "cover": "cover.svg", "alt": "Cars parked along a palm-lined seafront of pastel hotels in the afternoon sun" },
+  "prompts": ["Let's play Coral", "Drive along the beach in Coral"],
+  "origin": "https://github.com/Kyron-k7/Coral"
+}
