@@ -793,13 +793,13 @@ start: function (rand, saved, info) {
   values are filled in while it runs. That protects the people who play and the assistant.
 - **Every question is a message**, so make a move worth one. Some ten questions make a good game, and one card a move
   stays in the chat.
-- **Offer to send it again.** A message can be stopped. Fog Captain shows "Send again" after 15 seconds.
+- **Offer to send it again.** A message can be stopped: show "Send again" after 15 seconds or so.
 - The card of such a game does not fill a phone's screen by itself, because the answers come in the chat.
 
 `npm run dev` has a **practice chat** at `http://localhost:8787/chat/<id>`: the game in its plug-in's card, where you
 write the assistant's answers yourself. The checker plays such a game for another half minute as in a chat, with good
 answers, nonsense and none, and from codes it does not know. Start from the template:
-`npm run new -- my-game --template chat`. [Fog Captain](../games/fog-captain/) is a full example.
+`npm run new -- my-game --template chat`.
 
 ## What a game may not do
 

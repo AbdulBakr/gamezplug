@@ -150,7 +150,7 @@ test("the MCP server answers initialize, lists, reads and calls", async () => {
   const init = await s.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
   assert.equal(init.body.result.protocolVersion, "2025-06-18");
   const list = await s.handle({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.deepEqual(list.body.result.tools.map((t) => t.name), ["browse_games", "play_game", "get_game", "list_plugins", "answer_game"]);
+  assert.deepEqual(list.body.result.tools.map((t) => t.name), ["browse_games", "play_game", "get_game", "list_plugins", ...(b.games.some((g) => g.chat) ? ["answer_game"] : [])]);
   const res = await s.handle({ jsonrpc: "2.0", id: 3, method: "resources/list" });
   for (const r of res.body.result.resources) {
     const read = await s.handle({ jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: r.uri } });
@@ -2323,49 +2323,30 @@ test("the checker plays a chat game both ways: it must fit game.json, and play w
 test("answer_game: there for chat games alone, checked, and it opens the game with the answer", async () => {
   await import("../framework/kit.js");
   const b = bundle(root);
-  const one = createServer(b, { kind: "game", gameId: "fog-captain" });
+  // A stand-in chat game: an arcade game from the directory with the chat block of the chat template.
+  const tmpl = JSON.parse(readFileSync(resolve(root, "templates/chat/game.json"), "utf8"));
+  const host = b.games.find((g) => g.id === "cargo-drop");
+  const guess = { ...host, id: "guess-a-number", name: "Guess a Number", chat: tmpl.chat };
+  const withChat = { ...b, games: [...b.games.filter((g) => !g.chat), guess] };
+  const one = createServer(withChat, { kind: "game", gameId: "guess-a-number" });
   const rpc = async (s, method, params) => (await s.handle({ jsonrpc: "2.0", id: 1, method, params })).body.result;
   const tool = (await rpc(one, "tools/list")).tools.find((t) => t.name === "answer_game");
-  assert.deepEqual(tool.inputSchema.required, ["code", "picks", "word"]);
-  assert.deepEqual(Object.keys(tool.inputSchema.properties), ["code", "picks", "word", "say"]);
-  assert.match(tool.description, /captain/);
+  assert.deepEqual(tool.inputSchema.required, ["code", "number"]);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties), ["code", "number", "say"]);
+  assert.deepEqual([tool.inputSchema.properties.number.minimum, tool.inputSchema.properties.number.maximum], [1, 50]);
+  assert.match(tool.description, /whole number in mind/);
   const code = globalThis.GamesKit.chat.pack([1, 5, 1, 0, 1, 3, 0, 2]);
   const call = (args, s = one) => rpc(s, "tools/call", { name: "answer_game", arguments: args });
-  const good = await call({ code, picks: ["OWL", "OAK"], word: "TREE", say: "Aye\nthere" });
+  const good = await call({ code, number: 25, say: "Middle\nfirst" });
   assert.equal(good.isError, false);
-  assert.deepEqual(good.structuredContent, { view: "play", game: "fog-captain", reply: { code, picks: ["OWL", "OAK"], word: "TREE", say: "Aye there" } });
-  for (const args of [{ code: code.slice(1), picks: ["OWL"], word: "TREE" }, { picks: ["OWL"], word: "TREE" }, { code, picks: [], word: "TREE" }, { code, picks: "OWL", word: "TREE" }, { code, picks: ["OWL"] }]) assert.equal((await call(args)).isError, true);
-  assert.match((await rpc(one, "tools/call", { name: "play_game", arguments: {} })).content[0].text, /You are the captain/);
-  const all = createServer(b, { kind: "directory" });
-  assert.equal((await call({ game: "fog-captain", code, picks: ["OWL"], word: "TREE" }, all)).structuredContent.reply.code, code);
-  assert.equal((await call({ game: "cargo-drop", code, picks: ["OWL"] }, all)).isError, true);
+  assert.deepEqual(good.structuredContent, { view: "play", game: "guess-a-number", reply: { code, number: 25, say: "Middle first" } });
+  for (const args of [{ code: code.slice(1), number: 25 }, { number: 25 }, { code, number: 0 }, { code, number: 51 }, { code, number: 2.5 }, { code }]) assert.equal((await call(args)).isError, true);
+  assert.match((await rpc(one, "tools/call", { name: "play_game", arguments: {} })).content[0].text, /You play too/);
+  const all = createServer(withChat, { kind: "directory" });
+  assert.equal((await call({ game: "guess-a-number", code, number: 7 }, all)).structuredContent.reply.code, code);
+  assert.equal((await call({ game: "cargo-drop", code, number: 7 }, all)).isError, true);
   const silent = createServer({ ...b, games: b.games.filter((g) => !g.chat) }, { kind: "directory" });
   assert.ok(!(await rpc(silent, "tools/list")).tools.some((t) => t.name === "answer_game"));
-});
-
-test("Fog Captain: what the captain reads never says where the crews are, and an answer goes on from the same board", () => {
-  const { factory, kit } = checks.loadGame(readFileSync(resolve(root, "games/fog-captain/game.js"), "utf8"), kitJs);
-  const spec = JSON.parse(readFileSync(resolve(root, "games/fog-captain/game.json"), "utf8")).chat;
-  const g = factory({ mode: "dark", kit, data: readFileSync(resolve(root, "games/fog-captain/data.txt"), "utf8") });
-  const day = (chat) => ({ day: 1, chat });
-  const run = (s, want = {}, n = 1) => { const mem = {}; for (let i = 0; i < n; i++) s = g.step(s, kit.bot.input(mem, i ? {} : want), () => 0.5) || s; return s; };
-  let s = g.start(() => 0.4, null, day({ on: true, keep: null, answer: null }));
-  for (const c of "QZX") s = run(s, { typed: c });
-  s = run(s, { a: true });
-  assert.equal(kit.chat.problem(s.ask, spec), "");
-  const text = kit.chat.text(s.ask, spec);
-  assert.match(text, /my signal is QZX, for 2/);
-  // The names are in the chart's order, crews and reefs unmarked.
-  assert.ok(text.includes(s.isles.map((i) => i.name).join(", ")));
-  const crews = s.isles.filter((i) => i.kind === 1), empty = s.isles.find((i) => i.kind === 0);
-  const back = (picks) => run(g.start(() => 0.9, null, day({ on: true, keep: kit.chat.unpack(kit.chat.pack(s.ask.keep)), answer: kit.chat.answer({ picks, word: "qzx", say: "Aye." }) })), {}, 400);
-  const two = back([crews[0].name.toLowerCase(), crews[1].name, crews[2].name]);
-  assert.deepEqual([two.isles.map((i) => i.name).join(), two.score, two.used, two.isles.filter((i) => i.open).length], [s.isles.map((i) => i.name).join(), 300, 1, 2]);
-  const wrong = back([empty.name, crews[0].name]);
-  assert.deepEqual([wrong.score, wrong.used, wrong.isles.filter((i) => i.open).length], [0, 1, 1]);
-  // A captain who names nothing on the chart costs the player nothing.
-  const lost = back(["ATLANTIS"]);
-  assert.deepEqual([lost.used, lost.lives, lost.phase], [0, 3, "signal"]);
 });
 
 test("the chat template passes, and its game asks", () => {

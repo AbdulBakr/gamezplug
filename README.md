@@ -12,7 +12,6 @@ from `main`, so a merged pull request is a published game, theme or layout, live
 | [Comet Watch](games/comet-watch/) | Action | Slide the observatory's telescope and break up the rocks drifting down on the town. |
 | [Firefly Maze](games/firefly-maze/) | Arcade | Collect the dew in a hedge garden at night, and catch the beetles while a lantern burns. |
 | [Cargo Drop](games/cargo-drop/) | Puzzle | Slide and turn crates into a ship's hold, and unload every full row. |
-| [Fog Captain](games/fog-captain/) | Word | You keep the lighthouse, ChatGPT steers the ship: one word a turn brings the crews home. |
 | [Canyon Glide](games/canyon-glide/) | Racing | A 3D flight down a desert canyon at dusk: thread the golden hoops and dodge the rock pillars. |
 
 The first three games were moved here from BizPlug's activities kit ([msg2ai/bizplug-plugins](https://github.com/msg2ai/bizplug-plugins/tree/main/activities)).
