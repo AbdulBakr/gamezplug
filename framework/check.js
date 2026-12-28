@@ -288,7 +288,12 @@ var saveOf = function (s, at) {
   if (!g || typeof g !== "object") { out.push("game(ctx) must return an object with width, height, start, step and draw."); return; }
   ["start", "step", "draw"].forEach(function (k) { if (typeof g[k] !== "function") out.push("game(ctx) must return " + k + " as a function."); });
   ["width", "height"].forEach(function (k) { if (!(Number(g[k]) >= 64 && Number(g[k]) <= (k === "width" ? 480 : 640))) out.push("game(ctx) must return " + k + " as a number from 64 to " + (k === "width" ? 480 : 640) + "."); });
-  if (g.controls !== undefined && (!Array.isArray(g.controls) || g.controls.some(function (c) { return ["left", "right", "up", "down", "a"].indexOf(c) < 0; }))) out.push('controls must list some of "left", "right", "up", "down" and "a".');
+  if (g.controls !== undefined && (!Array.isArray(g.controls) || g.controls.some(function (c) { return ["left", "right", "up", "down", "a", "b", "stick"].indexOf(c) < 0; }))) out.push('controls must list some of "left", "right", "up", "down", "a", "b" and "stick".');
+  else if (g.controls) {
+    if (g.controls.indexOf("stick") >= 0 && g.controls.some(function (c) { return ["left", "right", "up", "down"].indexOf(c) >= 0; })) out.push('controls: "stick" takes the place of "left", "right", "up" and "down"; list one or the other.');
+    if (g.controls.indexOf("b") >= 0 && g.letters === true) out.push('controls: "b" cannot go with letters: true, which takes its keys.');
+  }
+  if (g.action2 !== undefined && !(typeof g.action2 === "string" && g.action2.length >= 1 && g.action2.length <= 12)) out.push("action2 must be the label of the b button, 1 to 12 characters.");
   if (g.pointer !== undefined && typeof g.pointer !== "boolean") out.push("pointer must be true or false.");
   if (g.letters !== undefined && typeof g.letters !== "boolean") out.push("letters must be true or false.");
   if (g.keyboard !== undefined && typeof g.keyboard !== "boolean") out.push("keyboard must be true or false.");
@@ -315,7 +320,9 @@ var look = function (list, at) {
   }
   return "";
 };
-var held = { left: false, right: false, up: false, down: false, a: false, back: false };
+var held = { left: false, right: false, up: false, down: false, a: false, b: false, back: false };
+var stick = null;
+var was4 = {};
 var ptr = { x: 0, y: 0, down: false, fromX: 0, fromY: 0 };
 // Plays one game for a number of steps with made-up presses, restarting after each game over; says what went wrong.
 // A question to the assistant (kit.chat.ask): it must fit game.json, and is answered like a chat does: with a new start
@@ -338,8 +345,18 @@ var play = function (g, count) {
   if (!s || typeof s !== "object") return "start(rand) must return the state, an object.";
   if (bad) return bad;
   for (var n = 1; n <= count; n++) {
-    var hit = { left: false, right: false, up: false, down: false, a: false, back: false };
+    var hit = { left: false, right: false, up: false, down: false, a: false, b: false, back: false };
     if (n % 6 === 0) ["left", "right", "up", "down", "a"].forEach(function (k) { var on = keys() < 0.3; if (on && !held[k]) hit[k] = true; held[k] = on; });
+    // The second button is pressed, and the stick is pushed every way and let go, for a game that asks for them.
+    var asks = Array.isArray(g.controls) ? g.controls : [];
+    if (n % 6 === 0 && asks.indexOf("b") >= 0) { var onB = keys() < 0.3; if (onB && !held.b) hit.b = true; held.b = onB; }
+    if (asks.indexOf("stick") < 0) stick = null;
+    else if (n % 6 === 0) {
+      var way = keys() * Math.PI * 2, far = keys() < 0.2 ? 0 : keys();
+      stick = { x: Math.cos(way) * far, y: Math.sin(way) * far };
+      hit.left = hit.right = hit.up = hit.down = false;
+      [["left", stick.x <= -0.5], ["right", stick.x >= 0.5], ["up", stick.y <= -0.5], ["down", stick.y >= 0.5]].forEach(function (d) { if (d[1] && !was4[d[0]]) hit[d[0]] = true; held[d[0]] = was4[d[0]] = d[1]; });
+    }
     // A game with letters: true is also typed at: a letter now and then, and Backspace.
     var typed = "";
     if (g.letters === true && n % 3 === 0) {
@@ -348,17 +365,17 @@ var play = function (g, count) {
       else typed = "ETAOINSHRDLUCMWFGYPBVKJXQZ".charAt(Math.floor(keys() * (r < 0.8 ? 12 : 26)));
     }
     // A game with pointer: true is also tapped and dragged all over the board.
-    var touch = { x: ptr.x, y: ptr.y, down: ptr.down, hit: false, up: false, fromX: ptr.fromX, fromY: ptr.fromY };
+    var touch = { x: ptr.x, y: ptr.y, down: ptr.down, hit: false, up: false, fromX: ptr.fromX, fromY: ptr.fromY, lastX: ptr.x, lastY: ptr.y };
     if (g.pointer === true && n % 4 === 0) {
       var was = ptr.down;
       ptr.x = touch.x = Math.round(keys() * Number(g.width));
       ptr.y = touch.y = Math.round(keys() * Number(g.height));
       ptr.down = touch.down = keys() < 0.4;
       touch.hit = ptr.down && !was;
-      if (touch.hit) { ptr.fromX = touch.fromX = ptr.x; ptr.fromY = touch.fromY = ptr.y; }
+      if (touch.hit) { ptr.fromX = touch.fromX = touch.lastX = ptr.x; ptr.fromY = touch.fromY = touch.lastY = ptr.y; }
       touch.up = was && !ptr.down;
     }
-    var next = g.step(s, { left: held.left, right: held.right, up: held.up, down: held.down, a: held.a, back: false, hit: hit, typed: typed, pointer: touch }, rng);
+    var next = g.step(s, { left: held.left, right: held.right, up: held.up, down: held.down, a: held.a, b: held.b, back: false, stick: stick ? { x: stick.x, y: stick.y } : GamesKit.bot.tilt(held), hit: hit, typed: typed, pointer: touch }, rng);
     if (next) s = next;
     if (!s || typeof s !== "object") return "step must return the state, an object (step " + n + ").";
     if (s.ask) {

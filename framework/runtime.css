@@ -202,6 +202,40 @@
 .g-key-a {
   border-color: color-mix(in srgb, var(--a1) 50%, var(--line));
 }
+/* The touch stick (controls: ["stick"]): on the left, with the buttons beside it. */
+.g-pad-stick {
+  grid-template-columns: auto;
+  align-items: center;
+  gap: 12px;
+}
+.g-pad-stick .g-key {
+  height: 64px;
+}
+.g-stick {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  touch-action: none;
+  user-select: none;
+}
+.g-stick i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card2);
+  pointer-events: none;
+}
+.g-stick.on i {
+  border-color: var(--a2);
+}
 /* The on-screen keyboard of a game that takes letters: three rows, then its other keys. */
 .g-pad-letters {
   display: flex;

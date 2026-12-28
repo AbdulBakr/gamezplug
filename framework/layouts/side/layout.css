@@ -22,7 +22,16 @@
 .lay-side [data-slot="hud"] .g-hud {
   flex-wrap: wrap;
 }
+/* The panel beside the board is narrow: the stick goes over its buttons. */
 @media (min-width: 640px) {
+  .lay-side .g-pad-stick {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+  }
+  .lay-side .g-stick {
+    justify-self: center;
+  }
   .lay-side-grid {
     grid-template-columns: minmax(0, 1fr) 210px;
     align-items: start;

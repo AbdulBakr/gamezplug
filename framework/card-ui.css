@@ -338,6 +338,10 @@ h3 {
 .host-full #app {
   padding-bottom: calc(14px + var(--safe-bottom, 0px));
 }
+/* A board in full screen (card-ui.js, fitBoard) keeps clear of the host's controls on every side. */
+.board-full #app {
+  padding: calc(14px + var(--safe-top, 0px)) calc(14px + var(--safe-right, 0px)) calc(14px + var(--safe-bottom, 0px)) calc(14px + var(--safe-left, 0px));
+}
 .page-full #app {
   max-width: none;
   padding: 0;
@@ -414,6 +418,11 @@ h3 {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+/* The full-screen button takes some of the scores' room on a phone: they go on a second line, not out of sight. */
+.lay:has([data-g="full"]:not([hidden])) .g-hud {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .lay [data-slot="stage"] .g-stage {
   margin: 0 auto;
