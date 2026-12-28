@@ -1,5 +1,7 @@
 # Games
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-msg2ai-gamezplug-35e835db/badge.svg)](https://www.tensorblock.co/mcp/servers/github-msg2ai-gamezplug-35e835db)
+
 Open-source games that play inside ChatGPT and Claude, and in the browser.
 
 This repository is the **framework** every game is built on, the **community game directory** (every game lives in
