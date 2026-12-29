@@ -647,7 +647,8 @@ if (B && B.logo) out.push(kit.shape.image(B.logo, 8, 8, 32, 32));            // 
 Where the host has a full screen (ChatGPT; Claude where it offers one) the play screen has a button for it, and the same
 button leads back. The game does nothing for it and goes on as it is: the card asks the host, and makes the board as
 large as it can be with the scores and the touch keys of its layout still on the screen. It is painted with more dots
-there, so it stays sharp. Where the host offers no full screen, as on the website, there is no button.
+there, so it stays sharp. On a phone on its side the touch keys move beside the board: the stick or the directions at the
+bottom left, the buttons at the bottom right. Where the host offers no full screen, as on the website, there is no button.
 
 ## A bot: the game plays itself
 

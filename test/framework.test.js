@@ -861,6 +861,18 @@ test("a second button and a stick: only for a game that asks, and refused where 
   assert.deepEqual(made({ controls: ["a", "b"], letters: true }), ["a"]);
 });
 
+test("a full push of the touch stick is never longer than 1, and the board is fitted again once a game begins", () => {
+  const rt = readFileSync(resolve(root, "framework/runtime.js"), "utf8");
+  const short = vm.runInNewContext("(" + /function short\(v\) \{[\s\S]*?\n  \}/.exec(rt)[0] + ")");
+  for (let i = 0; i < 3600; i++) {
+    const t = (i / 1800) * Math.PI;
+    assert.ok(Math.hypot(short(Math.cos(t)), short(Math.sin(t))) <= 1, `at ${i / 10} degrees`);
+  }
+  assert.match(rt, /push\(len < 0\.15 \? 0 : short\(x\), len < 0\.15 \? 0 : short\(y\)\)/);
+  assert.match(rt, /if \(o\.onStart\) o\.onStart\(\);/);
+  assert.match(readFileSync(resolve(root, "framework/card-ui.js"), "utf8"), /onStart: fitBoard,/);
+});
+
 test("a bot holds b and pushes the stick, and a drag is what moved since the last step", async () => {
   const kit = await kitOf();
   const mem = {};

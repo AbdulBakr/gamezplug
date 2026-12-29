@@ -100,7 +100,8 @@ parts move into the new slots. Everything people do goes through attributes the 
 - **The stick.** Some games have a stick, 116 px round, with one or two buttons beside it. It needs a row at least 300 px
   wide; in a narrower panel put the buttons under it, as Side does (`.lay-<id> .g-pad-stick { grid-auto-flow: row; }`).
 - **Full screen.** The card sets the board's size itself there, whatever your `--g-max-h`, and keeps the rest of your
-  layout on the screen.
+  layout on the screen. On a phone on its side it also takes the touch keys out of your layout and puts them in the
+  bottom corners of the screen, beside the board.
 - **Motion.** Gentle CSS animations are fine (`@keyframes lay-<id>-<name>`); stop them under
   `@media (prefers-reduced-motion: reduce)`. An animation starts over when your layout is drawn again.
 - **People.** Make every control a `<button>`, at least 40 px tall to tap, with a visible focus.

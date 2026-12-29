@@ -38,6 +38,10 @@
     var n = Number(v);
     return isFinite(n) ? Math.round(n * 100) / 100 : 0;
   }
+  /** num() for the stick: cut towards 0, not rounded, so a full push on a slant is never longer than 1. */
+  function short(v) {
+    return Math.trunc(v * 100) / 100;
+  }
   function colour(c) {
     c = String(c || "");
     if (TOKENS[c]) return "var(--" + c + ")";
@@ -816,7 +820,7 @@
 
   /**
    * A playable game in `el`. Options: factory (the game function), name, mode ("dark" or "light"), best (a starting
-   * best score), onBest(score), onExit() (shows a Back button), onEnd({ score, best, won }), autoplay,
+   * best score), onBest(score), onExit() (shows a Back button), onStart() (a game began and its scores are up), onEnd({ score, best, won }), autoplay,
    * saved (what the game kept the last time, given to start), onSave(data) (called when state.save changes), data
    * (the game's data.txt), images ({ name: a data: address }: the game's pictures and the brand's), brand (whose game
    * this is: framework/README.md, "Whose game it is") and webgl: false (3D views are then painted as flat faces, as
@@ -1168,7 +1172,7 @@
         }
         knob.style.transform = "translate(" + num(x * far) + "px," + num(y * far) + "px)";
         // A finger that only rests on it does not move the player.
-        if (run && !run.paused) push(len < 0.15 ? 0 : num(x), len < 0.15 ? 0 : num(y));
+        if (run && !run.paused) push(len < 0.15 ? 0 : short(x), len < 0.15 ? 0 : short(y));
       };
       var letGo = function (e) {
         if (e.pointerId !== stick.id) return;
@@ -1592,6 +1596,10 @@
           return;
         }
         draw();
+        if (!me.began) {
+          me.began = true;
+          if (o.onStart) o.onStart();
+        }
         me.raf = requestAnimationFrame(frame);
       };
       me.raf = requestAnimationFrame(frame);

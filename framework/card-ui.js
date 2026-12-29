@@ -767,6 +767,8 @@
         onFull: function () { setFull(!fullNow(), refit); },
         // A game that stopped working, reported as BizPlug's card reports its errors (above).
         onError: function (e) { crashReport("game", e); },
+        // The scores are on the card now and may have taken a second line: the board is fitted again.
+        onStart: fitBoard,
         onEnd: function (r) {
           var a = app.querySelector("[data-slot=after]");
           if (!a || !canSay()) return;

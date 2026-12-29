@@ -53,6 +53,17 @@
   border-color: var(--a1);
   border-radius: 28px;
 }
+/* On a phone four directions and two buttons are too wide for one row: the buttons go under the directions. */
+@media (max-width: 520px) {
+  .lay-handheld .g-pad:has(.g-key-up):has(.g-key-b) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .lay-handheld .g-pad:has(.g-key-up):has(.g-key-b) .g-key-a,
+  .lay-handheld .g-pad:has(.g-key-up) .g-key-b {
+    grid-column: span 2;
+  }
+}
 .lay-handheld .g-pad-stick .g-key {
   height: 64px;
 }
