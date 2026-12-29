@@ -140,7 +140,7 @@ function game(ctx) {
     return tell(s);
   }
 
-  // The shade: it drifts from room to room, comes when it sees the walker, and will not go near a lamp.
+  // The shade: it walks from room to room, comes when it sees the walker, and will not go near a lamp.
   function haunt(s, rand, x, y) {
     var g = s.shade, far = kit.dist(g.x, g.y, x, y), block = wall(s);
     var lit = function (px, py) { return s.lamps.some(function (l) { return kit.dist(l.x, l.y, px, py) < T * 1.3; }); };
@@ -148,17 +148,23 @@ function game(ctx) {
     g.hunting = far < T * 7 && !lit(x, y) && kit.tiles.sees(s.map, g.x, g.y, x, y);
     if (g.hunting && !was) kit.sfx(s, "power", { pitch: 0.5 });
     if (g.hunting || !g.to || kit.dist(g.x, g.y, g.to[0], g.to[1]) < 0.6) {
-      // The next cell on the way: to the walker, or to anywhere.
-      var goal = g.hunting ? [cell(x), cell(y)] : [kit.int(rand, 0, MAZES[s.level - 1].rooms - 1) * 2 + 1, kit.int(rand, 0, MAZES[s.level - 1].rooms - 1) * 2 + 1];
-      var way = kit.path.find(s.map.cols, s.map.rows, [cell(g.x), cell(g.y)], goal, function (cx, cy) { return block(cx, cy) || lit((cx + 0.5) * T, (cy + 0.5) * T); });
-      g.to = way && way.length ? [(way[0][0] + 0.5) * T, (way[0][1] + 0.5) * T] : g.hunting ? null : g.to && kit.dist(g.x, g.y, g.to[0], g.to[1]) >= 0.6 ? g.to : null;
+      // The next cell on the way: to the walker, and in their own cell straight at them, or to a room, any one, and from
+      // there to another.
+      var last = MAZES[s.level - 1].rooms - 1;
+      if (g.hunting) g.room = null;
+      else if (!g.room || (cell(g.x) === g.room[0] && cell(g.y) === g.room[1])) g.room = [kit.int(rand, 0, last) * 2 + 1, kit.int(rand, 0, last) * 2 + 1];
+      var way = kit.path.find(s.map.cols, s.map.rows, [cell(g.x), cell(g.y)], g.room || [cell(x), cell(y)], function (cx, cy) { return block(cx, cy) || lit((cx + 0.5) * T, (cy + 0.5) * T); });
+      g.to = way && way.length ? [(way[0][0] + 0.5) * T, (way[0][1] + 0.5) * T] : g.hunting ? (way ? [x, y] : null) : g.to && kit.dist(g.x, g.y, g.to[0], g.to[1]) >= 0.6 ? g.to : null;
+      // No way there but past a lamp: another room.
+      if (!way) g.room = null;
     }
     if (g.to) {
       var a = Math.atan2(g.to[1] - g.y, g.to[0] - g.x), go = Math.min(kit.dist(g.x, g.y, g.to[0], g.to[1]), g.hunting ? 0.24 : 0.12);
       g.x += Math.cos(a) * go;
       g.y += Math.sin(a) * go;
     }
-    if (far > 5) return;
+    // Out of reach, or safe in the light of a lamp.
+    if (far > 5 || lit(x, y)) return;
     // Caught: it drinks some of the light and is gone, to the start or the gate, whichever is further away.
     s.left = Math.max(1, s.left - kit.steps(12));
     g.x = g.y = T * 1.5;
@@ -223,9 +229,9 @@ function game(ctx) {
     return tell(s);
   }
 
-  // The map in the corner: only where the walker has been, and the walls beside it.
+  // The map in the corner: only where the walker has been, and the walls beside it. Over the floor, clear of the moon.
   function chart(s) {
-    var k = 5, left = W - s.map.cols * k - 9, high = 9, out = [["rect", left - 3, high - 3, s.map.cols * k + 6, s.map.rows * k + 6, C.panel, 3]];
+    var k = 5, left = 9, high = H - s.map.rows * k - 9, out = [["rect", left - 3, high - 3, s.map.cols * k + 6, s.map.rows * k + 6, C.panel, 3]];
     var colour = { "#": "#4fa45c", "-": "#8d87a6", D: GATE };
     for (var y = 0; y < s.map.rows; y++) for (var x = 0; x < s.map.cols; x++) {
       var near = false;

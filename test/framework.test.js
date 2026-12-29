@@ -2987,6 +2987,90 @@ test("the maze template: the shade keeps to the paths and away from lamps, comes
   assert.ok(kit.dist(s.shade.x, s.shade.y, s.hero.x, s.hero.y) > 60, "it is gone for now");
 });
 
+test("the maze template: the shade reaches whoever stands still, wherever in a tile they stand and from either side", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  const r = rng(7), s = game.start(r), full = kit.steps(60), missed = [];
+  while (s.level === 1) game.step(s, hold(game.bot(s)), r);
+  s.map = kit.tiles.map(["###########", "#         #", "###########"], 10, "#-");
+  s.lamps = [];
+  for (const from of [15, 95]) for (let x = 52; x <= 58; x++) for (let y = 12; y <= 18; y++) {
+    s.hero = kit.physics.body(x - 2, y - 2, 4, 4);
+    s.shade = { x: from, y: 15, to: null, hunting: false };
+    s.left = full;
+    let n = 0;
+    // Each step takes one from the clock; a step that takes more is the shade drinking.
+    do game.step(s, hold({}), r); while (s.left === full - ++n && n < 600);
+    if (s.left === full - n) missed.push([from, x, y]);
+  }
+  assert.deepEqual(missed, []);
+});
+
+test("the maze template: whoever runs to a lamp is safe the moment they are in its light, however close the shade is behind", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  const r = rng(7), s = game.start(r), full = kit.steps(60);
+  while (s.level === 1) game.step(s, hold(game.bot(s)), r);
+  s.map = kit.tiles.map(["###########", "#         #", "###########"], 10, "#-");
+  s.lamps = [{ x: 51.4, y: 11.4, kind: 0 }];
+  for (const behind of [6, 8, 10, 12]) {
+    s.hero = kit.physics.body(66, 13, 4, 4);
+    s.angle = Math.PI;
+    s.shade = { x: 68 + behind, y: 15, to: null, hunting: false };
+    s.left = full;
+    let hunted = false;
+    for (let n = 1; n <= 600; n++) {
+      // Just into the light, which reaches 13 from the lamp, and not a step further.
+      game.step(s, hold(s.hero.x + 2 > 63.8 ? { up: true } : {}), r);
+      hunted = hunted || s.shade.hunting;
+      assert.equal(s.left, full - n, `drained in the light, ${behind} ahead of it, after ${n} steps`);
+    }
+    assert.ok(hunted, "it was after them");
+  }
+});
+
+test("the maze template: a shade that hunts nobody walks from room to room, and turns back only in a room", () => {
+  const { game, kit, rng, hold } = mazeGame();
+  let turns = 0, moves = 0, seen = 0, paths = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = rng(seed * 313), s = game.start(r);
+    while (s.level === 1) game.step(s, hold(game.bot(s)), r);
+    s.left = s.full = kit.steps(999);
+    // Nobody to see: the walker stands by a lamp of their own.
+    s.lamps.push({ x: s.hero.x + 2, y: s.hero.y + 2, kind: 0 });
+    const trail = [];
+    for (let i = 0; i < 3600; i++) {
+      game.step(s, hold({}), r);
+      const at = [Math.floor(s.shade.x / 10), Math.floor(s.shade.y / 10)];
+      if (String(trail[trail.length - 1]) !== String(at)) trail.push(at);
+    }
+    for (let i = 2; i < trail.length; i++) {
+      moves++;
+      if (String(trail[i]) !== String(trail[i - 2])) continue;
+      turns++;
+      assert.ok(trail[i - 1].every((c) => c % 2 === 1), "turned back between two rooms, at " + trail[i - 1]);
+    }
+    seen += new Set(trail.map(String)).size;
+    paths += s.map.cells.join("").replace(/[^ ]/g, "").length;
+  }
+  assert.ok(turns < moves / 4, turns + " of " + moves + " moves go straight back");
+  assert.ok(seen > paths / 4, "it gets about: " + seen + " of " + paths + " cells in a minute");
+});
+
+test("the maze template: the map in the corner never hides the moon, which stands over the gate", () => {
+  const { game, rng, hold } = mazeGame();
+  const r = rng(99), s = game.start(r);
+  while (s.level < 3) game.step(s, hold(game.bot(s)), r);
+  let up = 0;
+  for (s.angle = 0; s.angle < 6.3; s.angle += 0.02) {
+    const list = game.draw(s), moon = list.find((c) => c[0] === "circle" && c[3] > 10), map = list.find((c) => c[0] === "rect" && c[5] === "#070b1fd0");
+    if (!moon) continue;
+    up++;
+    const [, x, y, size] = moon, [, left, top, wide, high] = map;
+    assert.ok(x + size < left || x - size > left + wide || y + size < top || y - size > top + high, "hidden, looking to " + s.angle);
+    assert.ok(left >= 0 && top >= 0 && left + wide <= 320 && top + high <= 240, "the map is on the board");
+  }
+  assert.ok(up > 40, "the moon came by");
+});
+
 test("the maze template: standing still loses when the time is up", () => {
   const { game, rng, hold } = mazeGame();
   const s = game.start(rng(3));
