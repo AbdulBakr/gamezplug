@@ -499,7 +499,8 @@ example.
 
 `kit.tiles.look` draws a `kit.tiles` map the way someone standing in it sees it. Rays find the walls in view, and each
 wall is painted where it stands, with a picture on it, lit by lamps that throw real shadows. However big the map, only
-what can be seen costs anything: the template's night maze is some 1,200 shapes and a little over a millisecond a frame.
+what can be seen costs anything: the template's night maze is some 1,200 shapes and about three milliseconds a frame on a
+laptop.
 
 ```js
 var map = kit.tiles.map(["#######", "#  #  #", "#     D", "#######"], 10, "#D");   // rows, tile size, what is a wall
@@ -527,7 +528,7 @@ unless given. Everything below is optional.
 | Option | What it does |
 | --- | --- |
 | `width`, `height`, `fov`, `horizon` | The board and the camera, as in `d3.camera` |
-| `tall`, `heights` | How high the walls are (a tile unless given), and the heights of some: `{ "-": 2 }`. A wall lower than the eye is looked over, and its flat top shows. Walls lower than a tile is wide leave sky and floor in view beside a wall, so players keep their bearings |
+| `tall`, `heights` | How high the walls are (a tile unless given), and the heights of some: `{ "-": 2 }`. A wall lower than the eye is looked over, and its flat top shows. An eye above them all sees the whole maze; where that is a lot of walls, those far away are painted in fewer pieces, and none is left out. Walls lower than a tile is wide leave sky and floor in view beside a wall, so players keep their bearings |
 | `colours` | A colour for each character, or a function of what a ray would hit there (as `tiles.cast` returns it) |
 | `pictures` | A `kit.pixel` sprite for each character, or such a function: a tile wide and a wall high, with the wall's colour where it is see-through. Far away it blends into fewer, bigger squares, so it does not flicker |
 | `open` | A function that says how far a tile has slid aside, 0 to 1: doors and gates |

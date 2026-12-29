@@ -2661,6 +2661,99 @@ test("walls can have heights of their own: a low one is looked over, with its ed
   assert.equal(colourAt(look(5, { heights: { b: 30 } }), 50.5, 0.5), "#00a000");
 });
 
+test("an eye above every wall sees the walls behind the first, each over the top of the one before", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(Array(5).fill("   b  c  d "), 10, "bcd");
+  const colours = { b: "#00a000", c: "#0000a0", d: "#a00000" };
+  const at = (height, y) => colourAt(plain(kit.tiles.look(map, { x: 15, y: 25, angle: 0, height }, { ...HALL_VIEW, tall: 10, colours })), 50.5, y);
+  // Walls 10 high at 15, 45 and 75 away and the eye at 14: their edges are 4 below it, so at 50 / 15, 50 / 45 and 50 / 75
+  // to the unit on the board. Each shows from there down to the far edge of the top in front of it, 10 further back.
+  assert.deepEqual([at(14, 63.6), at(14, 96)], ["#00a000", "#00a000"], "the first");
+  assert.deepEqual([at(14, 54.7), at(14, 57.7)], ["#0000a0", "#0000a0"], "the second");
+  assert.deepEqual([at(14, 52.9), at(14, 53.4)], ["#a00000", "#a00000"], "the third");
+  assert.equal(at(14, 52), "", "and nothing over the last");
+  // At their height or below it, the first hides the others.
+  for (const height of [10, 5]) assert.ok([49, 50.5, 52.9, 54.7].every((y) => ["", "#00a000"].includes(at(height, y))), "from " + height);
+});
+
+test("the flat top of a wall shows although its front is below the board, and what is behind it shows over that", async () => {
+  const kit = await kitOf();
+  const at = (row, height, heights, ...ys) => {
+    const list = plain(kit.tiles.look(kit.tiles.map(Array(5).fill(row), 10, "bc"), { x: 15, y: 25, angle: 0, height }, { ...HALL_VIEW, heights, colours: (hit) => hit.ch + (hit.side ? " front" : " top") }));
+    return ys.map((y) => colourAt(list, 50.5, y));
+  };
+  // 4 high and 5 away, seen from 10: its edge is 6 below the eye, so 60 below the middle of the board and off it. The top
+  // goes on to 15 away, 20 below the middle.
+  assert.deepEqual(at("  b      ", 10, { b: 4 }, 69, 71, 99), ["", "b top", "b top"]);
+  // From 14, over a wall 9 high and 5 away: that ends 16.7 below the middle, and one 7 high shows from there to 10 below.
+  assert.deepEqual(at("  b c    ", 14, { b: 9, c: 7 }, 59, 61, 65, 68, 99), ["", "c top", "c front", "b top", "b top"]);
+});
+
+test("a wall without a colour is not painted, and neither is its top", async () => {
+  const kit = await kitOf();
+  const list = plain(kit.tiles.look(kit.tiles.map(HALL, 10), { x: 15, y: 45, angle: 0, height: 14 }, { ...HALL_VIEW, colours: () => null }));
+  assert.deepEqual(list.filter((c) => c[0] === "poly"), []);
+});
+
+test("a wall fills the board from side to side for an eye right up against it, however it looks along it", async () => {
+  const kit = await kitOf();
+  const map = kit.tiles.map(HALL, 10);
+  for (const x of [39.8, 39.9, 39.99, 40]) for (let angle = -0.7; angle <= 0.7; angle += 0.1) {
+    const list = plain(kit.tiles.look(map, { x, y: 45, angle }, HALL_VIEW));
+    for (let i = 1; i < 100; i += 3) assert.notEqual(colourAt(list, i, 50), "", JSON.stringify({ x, angle, i }));
+  }
+});
+
+test("a door slides aside with its top, for an eye above it", async () => {
+  const kit = await kitOf();
+  const list = plain(kit.tiles.look(kit.tiles.map(["   ", "  D", "   "], 10, "D"), { x: 5, y: 15, angle: 0, height: 14 }, { ...HALL_VIEW, colours: (hit) => (hit.side ? "front" : "top"), open: () => 0.5 }));
+  // 10 high, 15 to 25 away: the top is 13.3 to 8 below the middle. Half of it is gone, to the left.
+  assert.deepEqual([45, 55].map((x) => colourAt(list, x, 60)), ["", "top"]);
+  assert.deepEqual([45, 55].map((x) => colourAt(list, x, 70)), ["", "front"]);
+});
+
+test("the first-person view is right spot by spot: from the floor and from above, in mazes small and large, next to lines of sight worked out one by one", async () => {
+  const kit = await kitOf();
+  const rand = ((a) => () => (a = (a * 16807) % 2147483647) / 2147483647)(2024);
+  // The first box a line from the eye through a spot of the board goes into, and by which side: "cx/cy/side".
+  const sight = (map, high, eye, px, py) => {
+    const across = (px - 50) / 50, dir = [Math.cos(eye.angle) - across * Math.sin(eye.angle), Math.sin(eye.angle) + across * Math.cos(eye.angle), (50 - py) / 50];
+    let best = Infinity, name = "";
+    for (let cy = 0; cy < map.rows; cy++) for (let cx = 0; cx < map.cols; cx++) {
+      const ch = kit.tiles.at(map, cx, cy);
+      if (ch === " ") continue;
+      let into = 0, out = Infinity, side = "";
+      [[eye.x, cx * 10, cx * 10 + 10, "x"], [eye.y, cy * 10, cy * 10 + 10, "y"], [eye.height, 0, high[ch], "top"]].forEach(([from, a, b, s], i) => {
+        const [near, far] = [(a - from) / dir[i], (b - from) / dir[i]].sort((p, q) => p - q);
+        if (near > into) { into = near; side = s; }
+        out = Math.min(out, far);
+      });
+      if (into < out && side && into < best) { best = into; name = [cx, cy, side].join("/"); }
+    }
+    return name;
+  };
+  for (const [rooms, views, height] of [[4, 30, () => 1 + rand() * 4], [5, 30, () => 5 + rand() * 5], [5, 30, () => 10.5 + rand() * 20], [13, 12, () => 11 + rand() * 12]]) {
+    let spots = 0;
+    const wrong = [];
+    for (let v = 0; v < views; v++) {
+      const rows = kit.tiles.maze(rand, rooms, rooms, { loops: rooms }).map((row) => row.replace(/#/g, () => "##b"[Math.floor(rand() * 3)]));
+      const map = kit.tiles.map(rows, 10, "#b"), high = { "#": 10, b: 2 + rand() * 6 }, room = () => (Math.floor(rand() * rooms) * 2 + 1) * 10 + 2 + rand() * 6;
+      const eye = { x: room(), y: room(), angle: rand() * 6.28, height: height() };
+      const list = plain(kit.tiles.look(map, eye, { ...HALL_VIEW, tall: 10, heights: { b: high.b }, colours: (hit) => [hit.cx, hit.cy, hit.side || "top"].join("/") }));
+      for (let i = 0; i < 40; i++) {
+        const x = 2 + rand() * 96, y = 2 + rand() * 96, want = sight(map, high, eye, x, y);
+        // Rays are two units apart, so what is that near an edge may be on either side of it.
+        if ([[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => sight(map, high, eye, x + a, y + b) !== want)) continue;
+        spots++;
+        const got = colourAt(list, x, y);
+        if (got !== want) wrong.push({ rooms, eye, x, y, want, got });
+      }
+    }
+    assert.ok(spots > views * 15, "enough spots to tell: " + spots);
+    assert.ok(wrong.length <= spots / 500, wrong.length + " of " + spots + " wrong, such as " + JSON.stringify(wrong[0]));
+  }
+});
+
 test("lamps light the walls near them, in their own colour, and a wall in between throws a shadow", async () => {
   const kit = await kitOf();
   const rows = ["#########", "#       #", "#   #   #", "#   #   #", "#########"];
