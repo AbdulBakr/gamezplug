@@ -3,7 +3,7 @@
   "id": "property-ladder",
   "name": "Property Ladder",
   "summary": "A home-merging puzzle: trade up from a tent to a skyscraper, and sell to buyers at the right place and time.",
-  "description": "Homes arrive one at a time on a small board of lots. Slide them with the arrows: two of the same home trade up into the next one, from a tent and a cabin all the way to a skyscraper and a moon base.\n\nBuyers stop by wanting a home you have, and pay about twice what it is worth. A home on the lake or in the park sells for half as much again, and the market moves from cold to steady, hot and a housing boom that pays double. Selling also frees a space. The game ends when no home can move and none can be sold.",
+  "description": "Homes arrive one at a time on a small board of lots. Slide them with the arrows: two of the same home trade up into the next one, from a tent and a cabin all the way to a skyscraper and a moon base.\n\nBuyers stop by asking for a home, often one you have yet to build, and pay about twice what it is worth. A home on the lake or in the park sells for half as much again, and the market moves from cold to steady, hot and a housing boom that pays double. Selling also frees a space. The game ends when no home can move and none can be sold.",
   "category": "puzzle",
   "tags": [
     "merge",
@@ -16,7 +16,7 @@
     "name": "AbdulBakr",
     "github": "AbdulBakr"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "MIT",
   "instructions": {
     "goal": "Trade your homes up the ladder and sell them to buyers, to end with the highest net worth.",

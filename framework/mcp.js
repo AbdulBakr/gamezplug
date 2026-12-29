@@ -6,7 +6,7 @@
 //   const server = createServer(bundle, { kind: "directory" });
 //   const { status, body, headers } = await server.handle(jsonBody, { userAgent });
 
-import { cardHtml, challengeCode, crashTarget, gameJs, gamesTarget, hasBot, hash, takesChallenge } from "./card.js";
+import { cardHtml, challengeCode, crashTarget, gameJs, gamesTarget, hasBot, hash, roomsTarget, takesChallenge, takesRooms } from "./card.js";
 
 export const PROTOCOL = "2025-06-18";
 /** The versions that open with initialize. */
@@ -46,7 +46,8 @@ export function chatCodeOk(code) {
  * "preview"), log(event), crash ({ url, test }: where the card reports its own errors, card.js crashTarget; the
  * card's CSP then allows that origin for images and scripts and nothing else), gamesUrl (where the directory's card
  * loads a game from when the player opens it, card.js gamesTarget: <gamesUrl>/<id>.js answers with card.js gameJs;
- * without it the card carries every game. A game's own plug-in always carries its game).
+ * without it the card carries every game. A game's own plug-in always carries its game), rooms (the room server of the
+ * games that race live, card.js roomsTarget: the one address their card may then connect to).
  *
  * Every tool result carries the facts as data (structuredContent, described by the tool's outputSchema) as well as
  * the view the card opens, so an agent can reason over the games, and a host that shows no card still gets each
@@ -66,7 +67,7 @@ export function createServer(bundle, opts = {}) {
         ...(opts.plugins ?? bundle.plugins ?? []),
       ];
   const load = one ? null : gamesTarget(opts.gamesUrl);
-  const html = cardHtml(bundle, { games, single: Boolean(one), siteName, siteUrl: opts.siteUrl ?? "", plugins, siteTheme: one?.theme, crash: opts.crash, gamesUrl: load ?? undefined });
+  const html = cardHtml(bundle, { games, single: Boolean(one), siteName, siteUrl: opts.siteUrl ?? "", plugins, siteTheme: one?.theme, crash: opts.crash, gamesUrl: load ?? undefined, rooms: opts.rooms });
   const key = `${one ? one.id : "directory"}-${hash(html)}`;
   const uri = { sky: `ui://games/${key}.html`, app: `ui://games/${key}.app.html` };
   // The card loads nothing from anywhere, except the game the player opens and the picture its error report is
@@ -74,7 +75,12 @@ export function createServer(bundle, opts = {}) {
   // fetched: ChatGPT lets a card load from the resource domains it names, and has ignored its connect domains.
   const crash = crashTarget(opts.crash, bundle.commit);
   const loadFrom = [...new Set([load, crash?.url].filter(Boolean).map((u) => new URL(u).origin))];
-  const csp = { connectDomains: [], resourceDomains: loadFrom };
+  // A live game connects to the room server, and to nothing else (card.js roomsTarget).
+  const connectTo = roomsTarget(opts.rooms) && games.some(takesRooms) ? [roomsTarget(opts.rooms)] : [];
+  const csp = { connectDomains: connectTo, resourceDomains: loadFrom };
+  // OpenAI requires the app's own domain on the card of a plug-in submitted to its directory. Only the card ChatGPT
+  // reads carries it: Claude expects an address of its own form there.
+  const site = /^https:\/\//.test(opts.siteUrl ?? "") ? new URL(opts.siteUrl).origin : "";
   // ChatGPT reads ui.resourceUri as well as openai/outputTemplate. Pointed at the MCP Apps card, the card timed out
   // there. So ChatGPT (it names itself in its user agent) gets the skybridge card under both keys, as BizPlug's
   // plug-ins do, and every other host (Claude and other MCP Apps hosts) gets the MCP Apps card. See isChatGpt.
@@ -323,9 +329,10 @@ export function createServer(bundle, opts = {}) {
                 "openai/widgetPrefersBorder": true,
                 // The card opens in the chat, and on a phone asks for full screen (card-ui.js phoneFull).
                 "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] },
-                "openai/widgetCSP": { connect_domains: [], resource_domains: loadFrom },
+                ...(site ? { "openai/widgetDomain": site } : {}),
+                "openai/widgetCSP": { connect_domains: connectTo, resource_domains: loadFrom },
                 "openai/widgetDescription": "A games card: the directory, a game's page or the game itself with its score, pause and restart. It already shows what the tool returned: add one short line at most.",
-                ui: { prefersBorder: true, csp },
+                ui: { prefersBorder: true, csp, ...(site ? { domain: site } : {}) },
               },
             }],
           });

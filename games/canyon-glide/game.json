@@ -13,11 +13,11 @@
     "touch"
   ],
   "author": {
-    "name": "BizPlug",
+    "name": "msg2ai",
     "github": "msg2ai",
-    "url": "https://www.bizplug.ai"
+    "url": "https://www.msg2.ai"
   },
-  "version": "2.0.3",
+  "version": "2.0.4",
   "license": "MIT",
   "instructions": {
     "goal": "Collect 30 or more rings across 45 gates and survive all three sectors.",

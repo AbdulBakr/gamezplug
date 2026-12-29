@@ -36,11 +36,17 @@ Games are code from contributors that runs inside other people's chats. Several 
    nothing else (framework/README.md, "Errors the card reports" and "Games loaded when they are opened"); a game cannot
    use it, since it cannot name the page. On the website each game runs in its own sandboxed frame (`sandbox="allow-scripts"`, no
    same origin) with a Content Security Policy that allows no network, no frames and no forms.
+   **Live rooms are the one other address.** A page game that says `"rooms": true` may connect to the platform's room
+   server and nothing else, where the platform names one (framework/README.md, "Live rooms"). That server (`rooms/`)
+   passes on numbers, and a name of 14 letters, digits and simple marks; there is no chat. It holds messages to a length
+   and a pace, keeps no log, and forgets a room a minute after the last player leaves. Players see each other's names, so
+   a room is as private as its code.
 6. **Page games are the exception, and are named.** A few games run as a page of their own instead of a pure function
    (framework/README.md, "Page games"). That code can use the browser, so layers 1 to 3 do not hold it: it is reviewed
    source in `pages/`, and `framework/card.js` names each such game with the SHA-256 of its built file. The checks refuse
    page code anywhere else, or a built file that is not the one named, and CODEOWNERS keeps that list to maintainers.
-   It still runs only inside the frames of layer 5: no network, no storage, nothing loaded from outside.
+   It still runs only inside the frames of layer 5: no network but a live game's room server, no storage, nothing loaded
+   from outside.
 7. **No secrets here.** This repository holds no credentials. Workflows that run a pull request's code have a
    read-only token and no secrets; the preview workflow runs no pull request code at all.
 
