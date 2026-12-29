@@ -120,7 +120,7 @@ export function styleCss(t) {
     const press = { pulse: "gp-pulse 1.8s ease-in-out infinite", glow: "gp-glow 2.2s ease-in-out infinite" }[m.buttons];
     if (press) r.push(`${at(" .g-over .g-primary", " .btn.primary")}{animation:${press}}`);
     if (m.buttons === "bounce") r.push(`${at(" .g-primary:active", " .btn.primary:active", " .g-key.on")}{animation:gp-bounce .25s ease-out}`);
-    if (m.score === "pop") r.push(`${at(" .g-stat b")}{display:inline-block;animation:gp-pop .3s ease-out}`);
+    if (m.score === "pop") r.push(`${at(" .g-stat:not(.g-lives) b")}{display:inline-block;animation:gp-pop .3s ease-out}`);
   }
   return r.join("\n");
 }
