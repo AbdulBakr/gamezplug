@@ -2,8 +2,8 @@
   "$schema": "../../framework/game.schema.json",
   "id": "cubix-board",
   "name": "Cubix Board",
-  "summary": "Rotate colorful rows and columns to align five boards, growing from 2×2 to 6×6.",
-  "description": "Every board starts with its rows and columns mixed. Rotate a line one tile at a time, wrapping its end tile around, until every row or every column is a single color.\n\nClear five boards that grow from 2×2 to 6×6. Each scramble is made with legal moves, so every puzzle can be solved. Use the arrow keys to select a line and direction, press Rotate to move it, or swipe a row or column directly.",
+  "summary": "Rotate rows and columns to align colors across five grid sizes, from 2×2 to 6×6.",
+  "description": "Rotate a row or column one tile at a time, wrapping the end tile around, until every row or every column is a single color. Choose any board from 2×2 through 6×6. Earn points when lines align, undo or shuffle, and use three hints per game; each hint costs one life. An interactive guide shows the mechanics. Use a side arrow or swipe a row or column.",
   "category": "puzzle",
   "tags": [
     "grid",
@@ -19,30 +19,30 @@
   "version": "1.0.0",
   "license": "MIT",
   "instructions": {
-    "goal": "Make every row or every column one color, then clear all five boards from 2×2 to 6×6.",
+    "goal": "Make every row or every column one color on a chosen board size from 2×2 through 6×6.",
     "controls": [
       {
-        "keys": "Arrow keys",
-        "does": "Choose a line and direction"
-      },
-      {
-        "keys": "Space or Rotate",
-        "does": "Rotate the selected line one tile"
+        "keys": "Side arrows",
+        "does": "Rotate the adjacent row or column by one tile"
       },
       {
         "keys": "Swipe a row or column",
-        "does": "Rotate it one tile in that direction"
+        "does": "Rotate it one tile in the swipe direction"
       },
       {
-        "keys": "P or Escape",
-        "does": "Pause"
+        "keys": "Hint",
+        "does": "Reveal the next solving arrow and spend one life"
+      },
+      {
+        "keys": "Undo or Shuffle buttons",
+        "does": "Undo the last move or start a fresh scramble"
       }
     ],
     "tips": [
       "A row shifts left or right; a column shifts up or down.",
       "The tile at the end of a rotated line wraps around to its other end.",
-      "The highlight shows the line and direction the Rotate action will use.",
-      "A board clears when every row or every column is the same color."
+      "A highlighted arrow shows the move suggested by a hint.",
+      "A board is solved when every row or every column is the same color."
     ]
   },
   "theme": "grove",
