@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect width="640" height="360" fill="#0b101d"/>
+  <rect x="34" y="40" width="264" height="264" rx="18" fill="#151d2d" stroke="#293650" stroke-width="2"/>
+  <rect x="50" y="56" width="40" height="40" rx="8" fill="#f4475b"/>
+  <rect x="98" y="56" width="40" height="40" rx="8" fill="#218bff"/>
+  <rect x="146" y="56" width="40" height="40" rx="8" fill="#28c76f"/>
+  <rect x="194" y="56" width="40" height="40" rx="8" fill="#9b5cff"/>
+  <rect x="242" y="56" width="40" height="40" rx="8" fill="#ff9f1c"/>
+  <rect x="50" y="104" width="40" height="40" rx="8" fill="#0ec9d4"/>
+  <rect x="98" y="104" width="40" height="40" rx="8" fill="#ff9f1c"/>
+  <rect x="146" y="104" width="40" height="40" rx="8" fill="#f4475b"/>
+  <rect x="194" y="104" width="40" height="40" rx="8" fill="#0ec9d4"/>
+  <rect x="242" y="104" width="40" height="40" rx="8" fill="#9b5cff"/>
+  <rect x="50" y="152" width="40" height="40" rx="8" fill="#28c76f"/>
+  <rect x="98" y="152" width="40" height="40" rx="8" fill="#9b5cff"/>
+  <rect x="146" y="152" width="40" height="40" rx="8" fill="#ff9f1c"/>
+  <rect x="194" y="152" width="40" height="40" rx="8" fill="#f4475b"/>
+  <rect x="242" y="152" width="40" height="40" rx="8" fill="#218bff"/>
+  <rect x="50" y="200" width="40" height="40" rx="8" fill="#ff9f1c"/>
+  <rect x="98" y="200" width="40" height="40" rx="8" fill="#f4475b"/>
+  <rect x="146" y="200" width="40" height="40" rx="8" fill="#9b5cff"/>
+  <rect x="194" y="200" width="40" height="40" rx="8" fill="#218bff"/>
+  <rect x="242" y="200" width="40" height="40" rx="8" fill="#0ec9d4"/>
+  <rect x="50" y="248" width="40" height="40" rx="8" fill="#9b5cff"/>
+  <rect x="98" y="248" width="40" height="40" rx="8" fill="#0ec9d4"/>
+  <rect x="146" y="248" width="40" height="40" rx="8" fill="#218bff"/>
+  <rect x="194" y="248" width="40" height="40" rx="8" fill="#28c76f"/>
+  <rect x="242" y="248" width="40" height="40" rx="8" fill="#f4475b"/>
+  <path d="M338 118h38l-12-10m12 10-12 10M600 238h-38l12-10m-12 10 12 10" fill="none" stroke="#8bf4fa" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="332" y="174" fill="#f5f7ff" font-family="system-ui, sans-serif" font-size="38" font-weight="700">CUBIX</text>
+  <text x="332" y="222" fill="#f5f7ff" font-family="system-ui, sans-serif" font-size="38" font-weight="700">BOARD</text>
+  <text x="334" y="264" fill="#8bf4fa" font-family="system-ui, sans-serif" font-size="15" letter-spacing="3">ROTATE  ·  ALIGN</text>
+</svg>
