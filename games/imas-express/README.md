@@ -6,7 +6,7 @@ A short picture-choice teaser of **Ima's Express**, a horror train game by Ima M
 - More games by Ima: https://imas-five.vercel.app
 - Ima on itch.io: https://newageideas.itch.io
 - Ima on LinkedIn: https://www.linkedin.com/in/ima-martinez-485859245/
-- GameJolt: (link to be added)
+- Ima on GameJolt: https://gamejolt.com/@ImaMartin
 
 - Play: `npm run dev`, then http://localhost:8787/play/imas-express
 - How it plays: read the picture and the short lines, then tap a choice, or use up and down and Choose. Some choices end the ride on a dead-end screen with "Ride again". One car shows a clue for the keypad in the cab. The last screen invites players to ride the full train and links Ima's other pages.

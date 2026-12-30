@@ -30,7 +30,7 @@ function game(ctx) {
     cab: { pic: "cab", text: ["The cab. The keypad says ENTER CODE.", "Which numbers open the door?"],
       choices: [{ label: "Enter 4 8 12", go: "wrong", line: "WRONG CODE. The lights go out." }, { label: "Enter 3 7 19", go: "end" }, { label: "Enter 2 9 6", go: "wrong", line: "WRONG CODE. Something behind you starts to breathe." }] },
     wrong: { pic: "wrong", text: [], choices: [{ label: "Ride again", go: "station" }] },
-    end: { pic: "creature", text: ["You made it to the cab. Most riders don't.", "Ride the full train: scptrain.vercel.app", "More games by Ima: imas-five.vercel.app", "itch.io: newageideas.itch.io", "Ima on LinkedIn:", "linkedin.com/in/ima-martinez-485859245"],
+    end: { pic: "creature", text: ["You made it to the cab. Most riders don't.", "Ride the full train: scptrain.vercel.app", "More games by Ima: imas-five.vercel.app", "itch.io: newageideas.itch.io", "GameJolt: gamejolt.com/@ImaMartin", "Ima on LinkedIn:", "linkedin.com/in/ima-martinez-485859245"],
       choices: [{ label: "Ride again", go: "station" }] }
   };
 
