@@ -27,15 +27,7 @@ function game(ctx) {
     var value;
     var i;
     if (axis === "row") {
-      if (direction > 0) {
-        value = board[index][size - 1];
-        for (i = size - 1; i > 0; i--) board[index][i] = board[index][i - 1];
-        board[index][0] = value;
-      } else {
-        value = board[index][0];
-        for (i = 0; i < size - 1; i++) board[index][i] = board[index][i + 1];
-        board[index][size - 1] = value;
-      }
+      board[index].reverse();
     } else if (direction > 0) {
       value = board[size - 1][index];
       for (i = size - 1; i > 0; i--) board[i][index] = board[i - 1][index];
@@ -299,7 +291,7 @@ function game(ctx) {
     controls: ["left", "up", "down", "right", "a"],
     action: "Rotate",
     pointer: true,
-    help: "Arrows choose a row or column and its direction; press Rotate to shift it one tile. Swipe a line to move it directly. Align every row or every column.",
+    help: "Either side arrow reverses its row. Up and down arrows shift the adjacent column by one tile with wraparound. Swipe a row to reverse it or a column to shift it. Align every row or every column.",
     start: start,
     step: step,
     draw: draw,

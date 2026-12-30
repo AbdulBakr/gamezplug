@@ -2,8 +2,8 @@
   "$schema": "../../framework/game.schema.json",
   "id": "cubix-board",
   "name": "Cubix Board",
-  "summary": "Rotate rows and columns to align colors across five grid sizes, from 2×2 to 6×6.",
-  "description": "Rotate a row or column one tile at a time, wrapping the end tile around, until every row or every column is a single color. Choose any board from 2×2 through 6×6. Earn points when lines align, undo or shuffle, and use three hints per game; each hint costs one life. An interactive guide shows the mechanics. Use a side arrow or swipe a row or column.",
+  "summary": "Reverse rows and shift columns to align colors across five grid sizes, from 2×2 to 6×6.",
+  "description": "Reverse any row or shift a column by one tile, wrapping the end tile around, until every row or every column is a single color. Choose any board from 2×2 through 6×6. Earn points when lines align, undo or shuffle, and use three hints per game; each hint costs one life. An interactive guide shows the mechanics. Use a side arrow or swipe a row or column.",
   "category": "puzzle",
   "tags": [
     "grid",
@@ -23,11 +23,11 @@
     "controls": [
       {
         "keys": "Side arrows",
-        "does": "Rotate the adjacent row or column by one tile"
+        "does": "Reverse the row, or shift the adjacent column by one tile"
       },
       {
         "keys": "Swipe a row or column",
-        "does": "Rotate it one tile in the swipe direction"
+        "does": "Reverse a row or shift a column one tile in the swipe direction"
       },
       {
         "keys": "Hint",
@@ -39,8 +39,8 @@
       }
     ],
     "tips": [
-      "A row shifts left or right; a column shifts up or down.",
-      "The tile at the end of a rotated line wraps around to its other end.",
+      "Either side arrow reverses the selected row.",
+      "A column shifts one tile up or down, wrapping the end tile around.",
       "A highlighted arrow shows the move suggested by a hint.",
       "A board is solved when every row or every column is the same color."
     ]

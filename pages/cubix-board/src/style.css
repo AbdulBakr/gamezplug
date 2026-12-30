@@ -626,7 +626,7 @@ p {
 .tile.moving-row,
 .tile.moving-col {
   z-index: 1;
-  animation: tile-slide .24s cubic-bezier(.22, .75, .25, 1) both;
+  animation: tile-slide .32s cubic-bezier(.22, .75, .25, 1) both;
 }
 
 .tile::after {

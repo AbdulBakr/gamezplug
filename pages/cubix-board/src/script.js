@@ -117,10 +117,7 @@ export function mount(app, page) {
     const next = cloneGrid(grid);
     const size = grid.length;
     if (axis === "row") {
-      for (let col = 0; col < size; col++) {
-        const source = (col - direction + size) % size;
-        next[index][col] = { ...grid[index][source] };
-      }
+      next[index] = grid[index].slice().reverse().map((tile) => ({ ...tile }));
     } else {
       for (let row = 0; row < size; row++) {
         const source = (row - direction + size) % size;
@@ -528,11 +525,12 @@ export function mount(app, page) {
     if (!move) return;
     game.lives--;
     game.hintTarget = { ...move };
-    const line = move.axis === "row" ? "row" : "column";
     const direction = move.axis === "row"
       ? move.direction < 0 ? "left" : "right"
       : move.direction < 0 ? "up" : "down";
-    game.hintMessage = `Hint: reverse ${line} ${move.index + 1} ${direction}.`;
+    game.hintMessage = move.axis === "row"
+      ? `Hint: reverse row ${move.index + 1}.`
+      : `Hint: shift column ${move.index + 1} ${direction}.`;
     render();
   }
 
@@ -609,8 +607,8 @@ export function mount(app, page) {
     const disabled = game.status !== "PLAYING" || game.guideMode === "DONE" || locked;
     const targetClass = targeted ? (guideActive ? " guide-target" : " hint-target") : "";
     const label = axis === "row"
-      ? `Rotate row ${index + 1} ${direction === -1 ? "left" : "right"}`
-      : `Rotate column ${index + 1} ${direction === -1 ? "upward" : "downward"}`;
+      ? `Reverse row ${index + 1}`
+      : `Shift column ${index + 1} ${direction === -1 ? "upward" : "downward"}`;
     return `<button class="arrow-button${lineSolved ? " solved" : ""}${targetClass}" type="button" data-action="reverse" data-axis="${axis}" data-index="${index}" data-direction="${direction}" aria-label="${label}" title="${label}" style="--arrow-color:${color};--arrow-fill:${fill}" ${disabled ? "disabled" : ""} ${locked ? 'aria-hidden="true"' : ""}>${arrowIcon(directionName)}</button>`;
   }
 
@@ -671,13 +669,14 @@ export function mount(app, page) {
       const moving = movement && (movement.axis === "row"
         ? movement.index === rowIndex
         : movement.index === colIndex);
-      const wraps = moving && (movement.axis === "row"
-        ? movement.direction < 0 ? colIndex === size - 1 : colIndex === 0
-        : movement.direction < 0 ? rowIndex === size - 1 : rowIndex === 0);
+      const wraps = moving && movement.axis === "col" &&
+        (movement.direction < 0 ? rowIndex === size - 1 : rowIndex === 0);
       const offset = moving
-        ? wraps
-          ? movement.direction * movement.wrapDistance
-          : -movement.direction * movement.step
+        ? movement.axis === "row"
+          ? (size - 1 - 2 * colIndex) * movement.step
+          : wraps
+            ? movement.direction * movement.wrapDistance
+            : -movement.direction * movement.step
         : 0;
       const movementStyle = moving
         ? movement.axis === "row"
@@ -704,7 +703,7 @@ export function mount(app, page) {
       ? `<div class="modal-backdrop" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="complete-title"><p class="dialog-label">${size}×${size} complete</p><h2 id="complete-title">All colors aligned</h2><div class="dialog-stats"><span>Score <strong>${game.score}</strong></span><span>·</span><span>Moves <strong>${game.moves}</strong></span>${progress.bestMoves[size] !== undefined ? `<span>·</span><span>Best <strong>${progress.bestMoves[size]}</strong></span>` : ""}</div><div class="complete-actions"><button type="button" data-action="replay">↻ &nbsp; Replay</button><button class="primary" type="button" data-action="next">${size < 6 ? `Next (${size + 1}×${size + 1})` : "Start 2×2"} &nbsp; →</button></div></section></div>`
       : "";
     const guideModal = game.guideMode === "DONE"
-      ? `<div class="modal-backdrop"><section class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title"><p class="dialog-label">Guide complete</p><h2 id="guide-title">Ready to play</h2><p class="dialog-copy">Every row or column you reverse carries blocks into the intersecting lines. Match all rows or columns to win.</p><button type="button" data-action="finish-guide">Start ${game.postGuideSize}×${game.postGuideSize} game</button></section></div>`
+      ? `<div class="modal-backdrop"><section class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title"><p class="dialog-label">Guide complete</p><h2 id="guide-title">Ready to play</h2><p class="dialog-copy">Reversing a row flips its tile order. Shifting a column moves each tile one place, wrapping the end to the other side. Match all rows or columns to win.</p><button type="button" data-action="finish-guide">Start ${game.postGuideSize}×${game.postGuideSize} game</button></section></div>`
       : "";
     const utilityButtons = `
       <button class="utility-button home-button" type="button" data-action="home" title="Main screen" aria-label="Main screen">⌂</button>
@@ -741,7 +740,7 @@ export function mount(app, page) {
           <div class="arrow-row" style="width:${boardWidth};grid-template-columns:repeat(${size},minmax(0,1fr));--gap:${gap}px">${arrowBottom}</div>
         </div>
       </main>
-      <footer class="game-footer">Click any side arrow or swipe to rotate a row or column by one tile. +100 per line set, −100 if broken.</footer>
+      <footer class="game-footer">Either side arrow reverses its row; top and bottom arrows shift columns one tile. +100 per line set, −100 if broken.</footer>
       ${completeModal}${guideModal}
     </div>`;
   }
