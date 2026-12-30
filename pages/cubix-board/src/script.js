@@ -71,7 +71,7 @@ export function mount(app, page) {
       movementTimer = window.setTimeout(() => {
         movementTimer = 0;
         game.movingLine = null;
-      }, 260);
+      }, 360);
     }
   }
 
@@ -740,7 +740,7 @@ export function mount(app, page) {
           <div class="arrow-row" style="width:${boardWidth};grid-template-columns:repeat(${size},minmax(0,1fr));--gap:${gap}px">${arrowBottom}</div>
         </div>
       </main>
-      <footer class="game-footer">Either side arrow reverses its row; top and bottom arrows shift columns one tile. +100 per line set, −100 if broken.</footer>
+      <footer class="game-footer">Side arrows reverse rows. Up shifts a column (top tile wraps to bottom); down shifts it back. +100 per line set, −100 if broken.</footer>
       ${completeModal}${guideModal}
     </div>`;
   }

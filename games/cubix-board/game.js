@@ -291,7 +291,7 @@ function game(ctx) {
     controls: ["left", "up", "down", "right", "a"],
     action: "Rotate",
     pointer: true,
-    help: "Either side arrow reverses its row. Up and down arrows shift the adjacent column by one tile with wraparound. Swipe a row to reverse it or a column to shift it. Align every row or every column.",
+    help: "Either side arrow reverses its row. Up shifts a column one tile, wrapping the top to the bottom; down shifts it back. Swipe a row to reverse it or a column to shift it. Align every row or every column.",
     start: start,
     step: step,
     draw: draw,
