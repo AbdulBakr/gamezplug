@@ -28,14 +28,12 @@ function game(ctx) {
     var i;
     if (axis === "row") {
       board[index].reverse();
-    } else if (direction > 0) {
-      value = board[size - 1][index];
-      for (i = size - 1; i > 0; i--) board[i][index] = board[i - 1][index];
-      board[0][index] = value;
     } else {
-      value = board[0][index];
-      for (i = 0; i < size - 1; i++) board[i][index] = board[i + 1][index];
-      board[size - 1][index] = value;
+      for (i = 0; i < size / 2; i++) {
+        value = board[i][index];
+        board[i][index] = board[size - i - 1][index];
+        board[size - i - 1][index] = value;
+      }
     }
     return board;
   }
@@ -117,7 +115,8 @@ function game(ctx) {
         previousIndex = line;
       }
       var hash = boardHash(board);
-      if (lineCount(board) === 0 && hash !== previousHash) {
+      var targetLines = size % 2 === 1 ? 1 : 0;
+      if (!won(board) && lineCount(board) <= targetLines && hash !== previousHash) {
         if (!oneMoveFromWin(board)) return board;
         if (!backup) backup = board;
       }
@@ -165,8 +164,7 @@ function game(ctx) {
     s.lines = lineCount(s.board);
     s.moves++;
     s.score += (s.lines - before) * 100;
-    s.status = (axis === "row" ? "Row " : "Column ") + (index + 1) +
-      (direction < 0 ? (axis === "row" ? " left" : " up") : (axis === "row" ? " right" : " down"));
+    s.status = (axis === "row" ? "Row " : "Column ") + (index + 1) + " reversed";
     if (won(s.board)) {
       s.score += s.level * 100;
       s.progress = s.level / MAX_LEVEL;
@@ -291,7 +289,7 @@ function game(ctx) {
     controls: ["left", "up", "down", "right", "a"],
     action: "Rotate",
     pointer: true,
-    help: "Either side arrow reverses its row. Up shifts a column one tile, wrapping the top to the bottom; down shifts it back. Swipe a row to reverse it or a column to shift it. Align every row or every column.",
+    help: "Either side arrow reverses its row. Either vertical arrow reverses its column. Swipe a row or column to reverse it. Align every row or every column.",
     start: start,
     step: step,
     draw: draw,

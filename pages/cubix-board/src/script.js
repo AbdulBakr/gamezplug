@@ -63,7 +63,7 @@ export function mount(app, page) {
       const board = app.querySelector(".board-grid");
       const gap = board ? parseFloat(window.getComputedStyle(board).columnGap) || 0 : 0;
       const step = board ? (board.getBoundingClientRect().width + gap) / game.size : 0;
-      game.movingLine = { ...move, step, wrapDistance: step * (game.size - 1) };
+      game.movingLine = { ...move, step };
     } else {
       game.movingLine = null;
     }
@@ -120,8 +120,7 @@ export function mount(app, page) {
       next[index] = grid[index].slice().reverse().map((tile) => ({ ...tile }));
     } else {
       for (let row = 0; row < size; row++) {
-        const source = (row - direction + size) % size;
-        next[row][index] = { ...grid[source][index] };
+        next[row][index] = { ...grid[size - row - 1][index] };
       }
     }
     return next;
@@ -229,7 +228,7 @@ export function mount(app, page) {
       };
     }
 
-    const targetLines = 0;
+    const targetLines = size % 2 === 1 ? 1 : 0;
     const moveCounts = { 3: 14, 4: 24, 5: 36, 6: 48 };
     const attempts = size >= 5 ? 360 : 300;
     const seen = new Set();
@@ -432,7 +431,7 @@ export function mount(app, page) {
     if (game.guideMode === "NONE") {
       const suggestedMove = game.solutionPath[0];
       if (suggestedMove && suggestedMove.axis === axis &&
-        suggestedMove.index === index && suggestedMove.direction === direction) {
+        suggestedMove.index === index) {
         game.solutionPath.shift();
       } else {
         game.solutionPath.unshift({ axis, index, direction: -direction });
@@ -525,12 +524,9 @@ export function mount(app, page) {
     if (!move) return;
     game.lives--;
     game.hintTarget = { ...move };
-    const direction = move.axis === "row"
-      ? move.direction < 0 ? "left" : "right"
-      : move.direction < 0 ? "up" : "down";
     game.hintMessage = move.axis === "row"
       ? `Hint: reverse row ${move.index + 1}.`
-      : `Hint: shift column ${move.index + 1} ${direction}.`;
+      : `Hint: reverse column ${move.index + 1}.`;
     render();
   }
 
@@ -608,7 +604,7 @@ export function mount(app, page) {
     const targetClass = targeted ? (guideActive ? " guide-target" : " hint-target") : "";
     const label = axis === "row"
       ? `Reverse row ${index + 1}`
-      : `Shift column ${index + 1} ${direction === -1 ? "upward" : "downward"}`;
+      : `Reverse column ${index + 1}`;
     return `<button class="arrow-button${lineSolved ? " solved" : ""}${targetClass}" type="button" data-action="reverse" data-axis="${axis}" data-index="${index}" data-direction="${direction}" aria-label="${label}" title="${label}" style="--arrow-color:${color};--arrow-fill:${fill}" ${disabled ? "disabled" : ""} ${locked ? 'aria-hidden="true"' : ""}>${arrowIcon(directionName)}</button>`;
   }
 
@@ -669,14 +665,8 @@ export function mount(app, page) {
       const moving = movement && (movement.axis === "row"
         ? movement.index === rowIndex
         : movement.index === colIndex);
-      const wraps = moving && movement.axis === "col" &&
-        (movement.direction < 0 ? rowIndex === size - 1 : rowIndex === 0);
       const offset = moving
-        ? movement.axis === "row"
-          ? (size - 1 - 2 * colIndex) * movement.step
-          : wraps
-            ? movement.direction * movement.wrapDistance
-            : -movement.direction * movement.step
+        ? (size - 1 - 2 * (movement.axis === "row" ? colIndex : rowIndex)) * movement.step
         : 0;
       const movementStyle = moving
         ? movement.axis === "row"
@@ -692,7 +682,7 @@ export function mount(app, page) {
       return `<span class="score-popup${popup.delta > 0 ? " gain" : " loss"}" style="${position}">${popup.delta > 0 ? "+" : ""}${popup.delta}</span>`;
     }).join("");
     const guideBanner = guideTarget
-      ? `<div class="guide-banner" role="status"><p><strong>Step ${game.guideMode === "STEP_1" ? "1/2" : "2/2"}:</strong> ${game.guideMode === "STEP_1" ? 'Click the glowing <strong>left arrow</strong> on row 1 to reverse the row.' : 'Now click the glowing <strong>up arrow</strong> on column 1 to carry that block down.'}</p><button type="button" data-action="skip-guide">Skip</button></div>`
+      ? `<div class="guide-banner" role="status"><p><strong>Step ${game.guideMode === "STEP_1" ? "1/2" : "2/2"}:</strong> ${game.guideMode === "STEP_1" ? 'Click the glowing <strong>left arrow</strong> on row 1 to reverse the row.' : 'Now click the glowing <strong>up arrow</strong> on column 1 to reverse it from top to bottom.'}</p><button type="button" data-action="skip-guide">Skip</button></div>`
       : "";
     const scoreClass = game.score > 0 ? "positive" : game.score < 0 ? "negative" : "";
     const livesMarkup = `<span class="life-readout" aria-label="${game.lives} of 3 lives remaining"><span>Lives</span><strong>${"♥".repeat(game.lives)}${"♡".repeat(3 - game.lives)}</strong><button class="hint-button" type="button" data-action="hint" title="${game.lives ? "Hint (costs 1 life)" : "No lives left until the next game"}" aria-label="${game.lives ? "Get a hint, costs one life" : "No lives left until the next game"}" ${game.lives === 0 || game.status !== "PLAYING" || game.guideMode !== "NONE" ? "disabled" : ""}>Hint</button></span>`;
@@ -703,7 +693,7 @@ export function mount(app, page) {
       ? `<div class="modal-backdrop" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="complete-title"><p class="dialog-label">${size}×${size} complete</p><h2 id="complete-title">All colors aligned</h2><div class="dialog-stats"><span>Score <strong>${game.score}</strong></span><span>·</span><span>Moves <strong>${game.moves}</strong></span>${progress.bestMoves[size] !== undefined ? `<span>·</span><span>Best <strong>${progress.bestMoves[size]}</strong></span>` : ""}</div><div class="complete-actions"><button type="button" data-action="replay">↻ &nbsp; Replay</button><button class="primary" type="button" data-action="next">${size < 6 ? `Next (${size + 1}×${size + 1})` : "Start 2×2"} &nbsp; →</button></div></section></div>`
       : "";
     const guideModal = game.guideMode === "DONE"
-      ? `<div class="modal-backdrop"><section class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title"><p class="dialog-label">Guide complete</p><h2 id="guide-title">Ready to play</h2><p class="dialog-copy">Reversing a row flips its tile order. Shifting a column moves each tile one place, wrapping the end to the other side. Match all rows or columns to win.</p><button type="button" data-action="finish-guide">Start ${game.postGuideSize}×${game.postGuideSize} game</button></section></div>`
+      ? `<div class="modal-backdrop"><section class="dialog guide-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title"><p class="dialog-label">Guide complete</p><h2 id="guide-title">Ready to play</h2><p class="dialog-copy">Either arrow reverses the selected row or column from end to end. Match all rows or columns to win.</p><button type="button" data-action="finish-guide">Start ${game.postGuideSize}×${game.postGuideSize} game</button></section></div>`
       : "";
     const utilityButtons = `
       <button class="utility-button home-button" type="button" data-action="home" title="Main screen" aria-label="Main screen">⌂</button>
@@ -740,7 +730,7 @@ export function mount(app, page) {
           <div class="arrow-row" style="width:${boardWidth};grid-template-columns:repeat(${size},minmax(0,1fr));--gap:${gap}px">${arrowBottom}</div>
         </div>
       </main>
-      <footer class="game-footer">Side arrows reverse rows. Up shifts a column (top tile wraps to bottom); down shifts it back. +100 per line set, −100 if broken.</footer>
+      <footer class="game-footer">Either side arrow reverses its row; either vertical arrow reverses its column. +100 per line set, −100 if broken.</footer>
       ${completeModal}${guideModal}
     </div>`;
   }
