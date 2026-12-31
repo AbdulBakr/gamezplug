@@ -19,6 +19,9 @@
   var kit = root.GamesKit;
   var TOKENS = { fg: 1, muted: 1, a1: 1, a2: 1, bg: 1, ink: 1, card: 1, card2: 1, line: 1 };
   var PAD = ["left", "up", "down", "right", "a"];
+  var WAYS = ["left", "up", "down", "right"];
+  // What a game may ask for besides: a second action button, and a stick to move with in place of the four directions.
+  var MORE = ["b", "stick"];
   var HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
   var MAX_SHAPES = 4000;
   // A picture a game ships in images/: a data: address the checker and the card built from the image's own bytes.
@@ -34,6 +37,10 @@
   function num(v) {
     var n = Number(v);
     return isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  }
+  /** num() for the stick: cut towards 0, not rounded, so a full push on a slant is never longer than 1. */
+  function short(v) {
+    return Math.trunc(v * 100) / 100;
   }
   function colour(c) {
     c = String(c || "");
@@ -98,9 +105,13 @@
       g.width = Math.min(480, Math.max(64, Number(g.width) || 240));
       g.height = Math.min(640, Math.max(64, Number(g.height) || 320));
       g.controls = (Array.isArray(g.controls) ? g.controls : PAD).filter(function (k) {
-        return PAD.indexOf(k) >= 0;
+        return PAD.indexOf(k) >= 0 || MORE.indexOf(k) >= 0;
       });
+      // The stick takes the place of the four directions, and typed letters take the keys of the second button.
+      if (g.controls.indexOf("stick") >= 0) g.controls = ["stick"].concat(g.controls.filter(function (k) { return k !== "stick" && WAYS.indexOf(k) < 0; }));
+      if (g.letters === true) g.controls = g.controls.filter(function (k) { return k !== "b"; });
       g.action = String(g.action || "Action").slice(0, 12);
+      g.action2 = String(g.action2 || "Action 2").slice(0, 12);
       g.help = String(g.help || "").slice(0, 300);
       g.pointer = g.pointer === true;
       g.letters = g.letters === true;
@@ -180,6 +191,8 @@
     sound: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3l4 3V5L6 8z"/><path d="M13 7.5a4 4 0 0 1 0 5M15.5 5a7.5 7.5 0 0 1 0 10"/></svg>',
     mute: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3l4 3V5L6 8z"/><path d="M13.5 8l4 4M17.5 8l-4 4"/></svg>',
     back: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg>',
+    full: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>',
+    unfull: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>',
     erase: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v12H7l-5-6z"/><path d="M10 8l4 4M14 8l-4 4"/></svg>',
   };
   var PAD_NAME = { left: "Left", right: "Right", up: "Up", down: "Down" };
@@ -807,13 +820,14 @@
 
   /**
    * A playable game in `el`. Options: factory (the game function), name, mode ("dark" or "light"), best (a starting
-   * best score), onBest(score), onExit() (shows a Back button), onEnd({ score, best, won }), autoplay,
+   * best score), onBest(score), onExit() (shows a Back button), onStart() (a game began and its scores are up), onEnd({ score, best, won }), autoplay,
    * saved (what the game kept the last time, given to start), onSave(data) (called when state.save changes), data
    * (the game's data.txt), images ({ name: a data: address }: the game's pictures and the brand's), brand (whose game
    * this is: framework/README.md, "Whose game it is") and webgl: false (3D views are then painted as flat faces, as
    * they are where a device has no WebGL). For a game that talks with the assistant (kit.chat): canAsk() says whether
    * there is a chat to ask in, onAsk(ask) is called once for each question, and reply ({ keep, answer }) is an answer
-   * to go on from: the game starts by itself, once, with it.
+   * to go on from: the game starts by itself, once, with it. onFull(): what the full-screen button does; the button
+   * stays hidden until the page says there is a full screen, with the player's screen({ can, on }).
    */
   function player(el, o) {
     o = o || {};
@@ -859,10 +873,11 @@
       '<button class="g-icon" data-g="pause" aria-label="Pause" hidden>' + ICON.pause + "</button>" +
       '<button class="g-icon" data-g="sound" aria-pressed="' + soundPref() + '" aria-label="Sound">' + (soundPref() ? ICON.sound : ICON.mute) + "</button>" +
       '<button class="g-icon" data-g="restart" aria-label="Restart">' + ICON.restart + "</button>" +
+      (o.onFull ? '<button class="g-icon" data-g="full" aria-label="Full screen" hidden>' + ICON.full + "</button>" : "") +
       "</div>" +
       '<div class="g-status" aria-live="polite">' + h(first && first.status ? String(first.status).slice(0, 48) : "") + "</div>" +
       '<div class="g-progress-slot">' + progress(first) + "</div>" +
-      '<div class="g-stage" tabindex="0" style="aspect-ratio:' + aspect + ";width:min(100%, calc(var(--g-max-h, 560px) * " + g.width + " / " + g.height + '))" aria-label="' + h(o.name || "Game") + ': arrow keys or WASD to move' + (g.controls.indexOf("a") >= 0 ? ", space for " + h(g.action) : "") + (g.pointer ? ", tap or drag on the board" : "") + (g.letters ? ", type letters, Backspace to erase, Escape to pause" : ", P to pause") + '">' +
+      '<div class="g-stage" tabindex="0" style="aspect-ratio:' + aspect + ";width:min(100%, calc(var(--g-max-h, 560px) * " + g.width + " / " + g.height + '))" aria-label="' + h(o.name || "Game") + ': arrow keys or WASD to move' + (g.controls.indexOf("a") >= 0 ? ", space for " + h(g.action) : "") + (g.controls.indexOf("b") >= 0 ? ", X for " + h(g.action2) : "") + (g.pointer ? ", tap or drag on the board" : "") + (g.letters ? ", type letters, Backspace to erase, Escape to pause" : ", P to pause") + '">' +
       '<svg class="g-frame" viewBox="0 0 ' + g.width + " " + g.height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + safeFrame(g, first, pics) + "</svg>" +
       '<div class="g-over" data-g="over"><p class="g-final"></p><button class="g-btn g-primary" data-g="play">' + ICON.play + "<span>Play</span></button>" + (hasBot ? '<button class="g-btn g-watch" data-g="watch">Watch a demo</button>' : "") + (g.help ? '<p class="g-help">' + h(g.help) + "</p>" : "") + "</div>" +
       "</div>" +
@@ -885,14 +900,16 @@
           (g.controls.length ? '<div class="g-row">' + padKeys() + "</div>" : "") +
           "</div>"
         : g.controls.length
-          ? '<div class="g-pad" aria-label="Controls">' + padKeys() + "</div>"
+          ? '<div class="g-pad' + (g.controls[0] === "stick" ? " g-pad-stick" : "") + '" aria-label="Controls">' + padKeys() + "</div>"
           : "") +
       "</div>";
 
     function padKeys() {
       return g.controls
         .map(function (k) {
-          return '<button class="g-key g-key-' + k + '" data-pad="' + k + '" aria-label="' + h(k === "a" ? g.action : PAD_NAME[k]) + '">' + (k === "a" ? h(g.action) : ICON[k]) + "</button>";
+          if (k === "stick") return '<div class="g-stick" data-stick role="img" aria-label="Move"><i></i></div>';
+          var label = k === "a" ? g.action : k === "b" ? g.action2 : "";
+          return '<button class="g-key g-key-' + k + '" data-pad="' + k + '" aria-label="' + h(label || PAD_NAME[k]) + '">' + (label ? h(label) : ICON[k]) + "</button>";
         })
         .join("");
     }
@@ -903,12 +920,16 @@
     var statusEl = box.querySelector(".g-status");
     var progEl = box.querySelector(".g-progress-slot");
     var pauseBtn = box.querySelector("[data-g=pause]");
-    var held = { left: false, right: false, up: false, down: false, a: false, back: false };
-    var hit = { left: false, right: false, up: false, down: false, a: false, back: false };
+    var fullBtn = box.querySelector("[data-g=full]");
+    var held = { left: false, right: false, up: false, down: false, a: false, b: false, back: false };
+    var hit = { left: false, right: false, up: false, down: false, a: false, b: false, back: false };
+    // The touch stick: how far it is pushed, and the finger that holds it.
+    var stick = { x: 0, y: 0, id: null };
+    var hasB = g.controls.indexOf("b") >= 0;
     // Letters typed since the last step, for a game with letters: true (at most 8 wait their turn).
     var typed = "";
     // The pointer (a finger, a mouse or a pen) on the board, in the game's own units: only for a game with pointer: true.
-    var ptr = { x: 0, y: 0, down: false, hit: false, up: false, fromX: 0, fromY: 0 };
+    var ptr = { x: 0, y: 0, down: false, hit: false, up: false, fromX: 0, fromY: 0, lastX: 0, lastY: 0, id: null };
     var run = null;
     var dead = false;
     var sound = soundPref();
@@ -991,8 +1012,13 @@
       Object.keys(held).forEach(function (k) {
         held[k] = false;
       });
+      stick.x = stick.y = 0;
       if (ptr.down) ptr.up = true;
       ptr.down = false;
+    }
+    /** The stick as a step gets it: the finger's push, or the arrows and WASD at full tilt. */
+    function tilt() {
+      return stick.x || stick.y ? { x: stick.x, y: stick.y } : kit.bot.tilt(held);
     }
     function setPaused(p) {
       if (!run) return;
@@ -1004,6 +1030,7 @@
     }
     /** The key's name in input: a game that takes letters keeps them, and P, WASD, X and Z, as letters. */
     function keyOf(e) {
+      if (hasB && /^[xe]$/i.test(e.key)) return "b";
       if (!g.letters) return KEYS[e.key];
       if (e.key === "Backspace" || e.key === "Delete") return "back";
       if (/^[a-z]$/i.test(e.key)) return "";
@@ -1057,15 +1084,16 @@
         ptr.x = Math.min(g.width, Math.max(0, ((e.clientX - r.left) / r.width) * g.width));
         ptr.y = Math.min(g.height, Math.max(0, ((e.clientY - r.top) / r.height) * g.height));
       };
+      // One finger at a time, whichever it is: the first on the page may be holding the stick or a button.
       var lift = function (e) {
-        if (!e.isPrimary || !ptr.down) return;
+        if (!ptr.down || e.pointerId !== ptr.id) return;
         place(e);
         ptr.down = false;
         ptr.up = true;
       };
       stage.addEventListener("pointerdown", function (e) {
         // Before the game starts and after it ends, the press belongs to the Play button over the board.
-        if (!run || run.demo || run.paused || !e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+        if (!run || run.demo || run.paused || ptr.down || (e.pointerType === "mouse" && e.button !== 0)) return;
         if (e.target && e.target.closest && e.target.closest("[data-g]")) return;
         e.preventDefault();
         if (stage.setPointerCapture) {
@@ -1077,13 +1105,14 @@
         }
         stage.focus({ preventScroll: true });
         place(e);
-        ptr.fromX = ptr.x;
-        ptr.fromY = ptr.y;
+        ptr.id = e.pointerId;
+        ptr.fromX = ptr.lastX = ptr.x;
+        ptr.fromY = ptr.lastY = ptr.y;
         ptr.down = true;
         ptr.hit = true;
       });
       stage.addEventListener("pointermove", function (e) {
-        if (e.isPrimary && run) place(e);
+        if (run && (ptr.down ? e.pointerId === ptr.id : e.isPrimary)) place(e);
       });
       stage.addEventListener("pointerup", lift);
       stage.addEventListener("pointercancel", lift);
@@ -1120,6 +1149,63 @@
         e.preventDefault();
       });
     });
+    var stickEl = box.querySelector("[data-stick]");
+    if (stickEl) {
+      var knob = stickEl.firstChild;
+      var push = function (x, y) {
+        stick.x = x;
+        stick.y = y;
+        // Pushed half way or more it is a direction too, so a menu that reads the keys works with it.
+        press("left", x <= -0.5);
+        press("right", x >= 0.5);
+        press("up", y <= -0.5);
+        press("down", y >= 0.5);
+      };
+      var follow = function (e) {
+        var r = stickEl.getBoundingClientRect(), far = r.width * 0.34;
+        if (!far) return;
+        var x = (e.clientX - r.left - r.width / 2) / far, y = (e.clientY - r.top - r.height / 2) / far;
+        var len = Math.sqrt(x * x + y * y);
+        if (len > 1) {
+          x /= len;
+          y /= len;
+        }
+        knob.style.transform = "translate(" + num(x * far) + "px," + num(y * far) + "px)";
+        // A finger that only rests on it does not move the player.
+        if (run && !run.paused) push(len < 0.15 ? 0 : short(x), len < 0.15 ? 0 : short(y));
+      };
+      var letGo = function (e) {
+        if (e.pointerId !== stick.id) return;
+        stick.id = null;
+        knob.style.transform = "";
+        stickEl.classList.remove("on");
+        push(0, 0);
+      };
+      stickEl.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        if (run && run.demo) return endDemo();
+        if (stick.id !== null) return;
+        stick.id = e.pointerId;
+        if (stickEl.setPointerCapture) {
+          try {
+            stickEl.setPointerCapture(e.pointerId);
+          } catch (err) {
+            /* not captured */
+          }
+        }
+        stickEl.classList.add("on");
+        follow(e);
+      });
+      stickEl.addEventListener("pointermove", function (e) {
+        if (e.pointerId === stick.id) follow(e);
+      });
+      stickEl.addEventListener("pointerup", letGo);
+      stickEl.addEventListener("pointercancel", letGo);
+      stickEl.addEventListener("lostpointercapture", letGo);
+      stickEl.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+      });
+    }
     [].forEach.call(box.querySelectorAll("[data-letter]"), function (b) {
       var ch = b.getAttribute("data-letter");
       b.addEventListener("pointerdown", function (e) {
@@ -1154,6 +1240,10 @@
       else if (what === "pause") setPaused(!(run && run.paused));
       else if (what === "sound") {
         setSound(!sound);
+        if (run && !run.paused) stage.focus({ preventScroll: true });
+      }
+      else if (what === "full") {
+        if (o.onFull) o.onFull();
         if (run && !run.paused) stage.focus({ preventScroll: true });
       }
       else if (what === "exit") {
@@ -1199,6 +1289,9 @@
     var gl3 = o.webgl === false ? false : null;
     // How many flat faces the board paints for a 3D view without WebGL: fewer on a slow device.
     var flatMax = kit && kit.three ? kit.three.max.flat : 0;
+    // In full screen the board is painted with as many dots as it is shown with (up to 4 a unit), so it stays sharp.
+    var large = false;
+    var refit = null;
     /** The board's canvas, sized for this screen, and the function that paints a frame on it. */
     function painter() {
       var canvas = stage.querySelector("canvas");
@@ -1206,9 +1299,22 @@
         canvas = document.createElement("canvas");
         stage.insertBefore(canvas, over);
       }
-      var dpr = Math.min(3, root.devicePixelRatio || 1);
+      var density = function () {
+        var d = Math.min(3, root.devicePixelRatio || 1);
+        return large ? Math.min(4, Math.max(d, (stage.clientWidth * (root.devicePixelRatio || 1)) / g.width)) : d;
+      };
+      var dpr = density();
       canvas.width = Math.round(g.width * dpr);
       canvas.height = Math.round(g.height * dpr);
+      var last = null;
+      refit = function () {
+        var d = density();
+        if (Math.abs(d - dpr) < 0.01) return;
+        dpr = d;
+        canvas.width = Math.round(g.width * dpr);
+        canvas.height = Math.round(g.height * dpr);
+        if (last) paint(last);
+      };
       var c2 = canvas.getContext("2d");
       var css = getComputedStyle(stage);
       var tok = {};
@@ -1221,6 +1327,7 @@
         return TOKENS[v] ? tok[v] : HEX.test(v) ? v : "";
       };
       var paint = function (list, shift) {
+        last = list;
         c2.setTransform(dpr, 0, 0, dpr, 0, 0);
         c2.clearRect(0, 0, g.width, g.height);
         if (shift && (shift[0] || shift[1])) c2.translate(num(shift[0]), num(shift[1]));
@@ -1446,11 +1553,13 @@
         try {
           while (me.acc >= STEP && n < 5) {
             // In a demo the game's own bot holds the controls, through the same input a person gives.
-            var input = me.demo ? kit.bot.input(me.mem, g.bot(gs, rand)) : { left: held.left, right: held.right, up: held.up, down: held.down, a: held.a, back: held.back, hit: { left: hit.left, right: hit.right, up: hit.up, down: hit.down, a: hit.a, back: hit.back }, typed: typed.charAt(0), pointer: { x: ptr.x, y: ptr.y, down: ptr.down, hit: ptr.hit, up: ptr.up, fromX: ptr.fromX, fromY: ptr.fromY } };
+            var input = me.demo ? kit.bot.input(me.mem, g.bot(gs, rand)) : { left: held.left, right: held.right, up: held.up, down: held.down, a: held.a, b: held.b, back: held.back, stick: tilt(), hit: { left: hit.left, right: hit.right, up: hit.up, down: hit.down, a: hit.a, b: hit.b, back: hit.back }, typed: typed.charAt(0), pointer: { x: ptr.x, y: ptr.y, down: ptr.down, hit: ptr.hit, up: ptr.up, fromX: ptr.fromX, fromY: ptr.fromY, lastX: ptr.lastX, lastY: ptr.lastY } };
             gs = g.step(gs, input, rand) || gs;
-            hit.left = hit.right = hit.up = hit.down = hit.a = hit.back = false;
+            hit.left = hit.right = hit.up = hit.down = hit.a = hit.b = hit.back = false;
             typed = typed.slice(1);
             ptr.hit = ptr.up = false;
+            ptr.lastX = ptr.x;
+            ptr.lastY = ptr.y;
             playNew(gs, me);
             me.acc -= STEP;
             n++;
@@ -1487,6 +1596,10 @@
           return;
         }
         draw();
+        if (!me.began) {
+          me.began = true;
+          if (o.onStart) o.onStart();
+        }
         me.raf = requestAnimationFrame(frame);
       };
       me.raf = requestAnimationFrame(frame);
@@ -1530,6 +1643,18 @@
     else if (o.autoplay || reply) begin();
     return {
       restart: begin,
+      width: g.width,
+      height: g.height,
+      /** The page says whether there is a full screen to ask for (can), and whether the board is in it (on). */
+      screen: function (v) {
+        large = Boolean(v && v.on);
+        if (fullBtn) {
+          fullBtn.hidden = !(v && v.can);
+          fullBtn.innerHTML = large ? ICON.unfull : ICON.full;
+          fullBtn.setAttribute("aria-label", large ? "Leave full screen" : "Full screen");
+        }
+        if (refit && !dead) refit();
+      },
       destroy: function () {
         dead = true;
         stop();
@@ -1571,5 +1696,5 @@
     }
   }
 
-  root.GamesRuntime = { instance: instance, svg: svg, seeded: seeded, player: player, hud: hud, escape: h, sounds: Object.keys(NOTES), saveMax: SAVE_MAX, dayNumber: dayNumber, brand: brand, version: 2.8 };
+  root.GamesRuntime = { instance: instance, svg: svg, seeded: seeded, player: player, hud: hud, escape: h, sounds: Object.keys(NOTES), saveMax: SAVE_MAX, dayNumber: dayNumber, brand: brand, version: 3 };
 })(typeof globalThis !== "undefined" ? globalThis : this);

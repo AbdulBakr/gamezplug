@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080e19">
+    <meta name="description" content="Rotate rows and columns to align every color in Cubix Board.">
+    <title>Cubix Board</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { mount } from "./script.js";
+
+      const key = "chroma-slide-progress-v1";
+      const saved = JSON.parse(localStorage.getItem(key) || "null");
+      mount(document.getElementById("app"), {
+        saved,
+        save(value) {
+          localStorage.setItem(key, JSON.stringify(value));
+        },
+      });
+    </script>
+  </body>
+</html>

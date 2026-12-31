@@ -2199,7 +2199,15 @@
     if (!(Math.abs(dx) >= min) && !(Math.abs(dy) >= min)) return "tap";
     return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
   }
-  var pointer = Object.freeze({ inside: inside, swipe: swipe });
+  /**
+   * How far a held finger or mouse moved since the last step: { x, y } in the game's units, 0 and 0 while nothing is
+   * held. For turning a camera: s.yaw += kit.pointer.drag(input.pointer).x * 0.01.
+   */
+  function drag(p) {
+    if (!p || !(p.down || p.up) || p.lastX === undefined) return { x: 0, y: 0 };
+    return { x: p.x - p.lastX, y: p.y - p.lastY };
+  }
+  var pointer = Object.freeze({ inside: inside, swipe: swipe, drag: drag });
 
   // ---- Physics and tile maps: the vocabulary of Phaser's Arcade Physics and Kaplay, as arithmetic on plain data ----
   //
@@ -3908,28 +3916,43 @@
 
   // ---- Bots: a player written in code, for demos and for proof that a game can be finished ----
 
-  var BOT_KEYS = ["left", "right", "up", "down", "a", "back"];
+  var BOT_KEYS = ["left", "right", "up", "down", "a", "b", "back"];
+  /** input.stick from held direction keys: full tilt, and no further on a slant than straight. */
+  function tilt(held) {
+    var x = (held.right ? 1 : 0) - (held.left ? 1 : 0), y = (held.down ? 1 : 0) - (held.up ? 1 : 0);
+    return x && y ? { x: x * Math.SQRT1_2, y: y * Math.SQRT1_2 } : { x: x, y: y };
+  }
   /**
    * Turns what a bot wants to hold into the input a step gets, the way a person's fingers would: a key that goes
    * down is a hit once, and a pointer that goes down, moves and comes up gives hit, fromX, fromY and up. `memory` is
-   * an object kept between steps (start it as {}); `want` is { left, right, up, down, a, back, typed: "A", pointer: { x, y, down } }.
+   * an object kept between steps (start it as {}); `want` is { left, right, up, down, a, b, back, stick: { x, y }, typed: "A", pointer: { x, y, down } }.
+   * A stick pushed half way or more holds that direction too, as on the board.
    * The runtime and the checker call this for a game's bot(state); a test can too.
    */
   function botInput(memory, want) {
     want = want && typeof want === "object" ? want : {};
     if (!memory.held) {
-      memory.held = { left: false, right: false, up: false, down: false, a: false, back: false };
+      memory.held = { left: false, right: false, up: false, down: false, a: false, b: false, back: false };
       memory.ptr = { x: 0, y: 0, down: false, fromX: 0, fromY: 0 };
     }
     var out = { hit: {} };
+    var push = want.stick && typeof want.stick === "object" ? { x: Number(want.stick.x) || 0, y: Number(want.stick.y) || 0 } : null;
+    if (push) {
+      var len = Math.max(1, Math.sqrt(push.x * push.x + push.y * push.y));
+      push.x /= len;
+      push.y /= len;
+    }
     BOT_KEYS.forEach(function (k) {
-      var on = want[k] === true;
+      var on = want[k] === true || Boolean(push && { left: push.x <= -0.5, right: push.x >= 0.5, up: push.y <= -0.5, down: push.y >= 0.5 }[k]);
       out[k] = on;
       out.hit[k] = on && !memory.held[k];
       memory.held[k] = on;
     });
+    out.stick = push || tilt(out);
     var p = want.pointer && typeof want.pointer === "object" ? want.pointer : null;
     var q = memory.ptr;
+    var lastX = q.x;
+    var lastY = q.y;
     var was = q.down;
     if (p) {
       q.x = Number(p.x) || 0;
@@ -3937,10 +3960,10 @@
     }
     q.down = Boolean(p && p.down === true);
     if (q.down && !was) {
-      q.fromX = q.x;
-      q.fromY = q.y;
+      q.fromX = lastX = q.x;
+      q.fromY = lastY = q.y;
     }
-    out.pointer = { x: q.x, y: q.y, down: q.down, hit: q.down && !was, up: was && !q.down, fromX: q.fromX, fromY: q.fromY };
+    out.pointer = { x: q.x, y: q.y, down: q.down, hit: q.down && !was, up: was && !q.down, fromX: q.fromX, fromY: q.fromY, lastX: lastX, lastY: lastY };
     // A game with letters: true: the bot types one letter a step, as `typed`.
     out.typed = typeof want.typed === "string" && /^[A-Za-z]$/.test(want.typed) ? want.typed.toUpperCase() : "";
     return out;
@@ -3953,7 +3976,7 @@
     s.botBeat = (Number(s.botBeat) || 0) + 1;
     return s.botBeat % 2 === 1 ? want : {};
   }
-  var bot = Object.freeze({ input: botInput, pulse: botPulse, keys: BOT_KEYS.slice() });
+  var bot = Object.freeze({ input: botInput, tilt: tilt, pulse: botPulse, keys: BOT_KEYS.slice() });
 
   // ---- Days and word lists (2.4) ----
   // start(rand, saved, info) gets info.day: today on the player's own calendar, as a count of days since 1 January
@@ -4153,7 +4176,7 @@
   var chat = Object.freeze({ ask: chatAsk, find: chatFind, pack: chatPack, unpack: chatUnpack, answer: chatAnswer, problem: chatProblem, text: chatText });
 
   var kit = {
-    version: 2.9,
+    version: 3,
     chat: chat,
     days: days,
     words: wordSet,

@@ -8,8 +8,9 @@ function game(ctx) {
   return {
     width: 240,                      // the game's own units, 64 to 480; the runtime scales it to fit
     height: 320,                     // 64 to 640
-    controls: ["left", "right", "a"], // the touch buttons: any of left, up, down, right, a
+    controls: ["left", "right", "a"], // the touch buttons: any of left, up, down, right, a, b; or "stick" (below)
     action: "Jump",                  // the label of the "a" button (12 characters)
+    // action2: "Fire",              // and of the "b" button, for a game that has one
     help: "Left and right move, Jump jumps.",
     pointer: false,                  // true for a game that reads taps, drags or swipes on the board (below)
     // bot: function (s, rand) {...}  // optional: a player written in code, for a demo and as proof (below)
@@ -35,11 +36,35 @@ function game(ctx) {
 after they were pressed). The keyboard maps arrows and WASD to directions, and space, Enter, X and Z to `a`. P and
 Escape pause; the runtime handles that, the game never sees it.
 
+### A second button and a stick
+
+A game that needs more asks for it in `controls`. A game that does not is played exactly as before.
+
+```js
+controls: ["stick", "a", "b"], action: "Jump", action2: "Fire",
+...
+s.x += input.stick.x * 2;            // -1 (left) to 1 (right)
+s.y += input.stick.y * 2;            // -1 (up) to 1 (down), as on the board
+if (input.hit.b) fire(s);
+```
+
+- **`"b"`** is a second action button, labelled `action2` (12 characters): `input.b` and `input.hit.b`. On a keyboard it
+  is X or E; Space, Enter and Z stay `a`. It cannot go with `letters: true`, which takes those keys.
+- **`"stick"`** puts an analog stick for the thumb in place of the direction buttons, so list it without `left`,
+  `right`, `up` and `down`. `input.stick` is `{ x, y }`, never longer than 1. The arrows and WASD drive it at full tilt.
+  Pushed half way or more it also holds `input.left`, `right`, `up` or `down`, so a menu that reads those works too.
+- **Drag to look.** With `pointer: true`, `kit.pointer.drag(input.pointer)` is how far the finger or the mouse moved
+  since the last step, `{ x, y }` in the game's units: `s.yaw += kit.pointer.drag(input.pointer).x * 0.01`. A finger on
+  the board counts while another holds the stick or a button.
+- **Everyone can play it.** A keyboard has no way to drag: let the stick or a button turn the player as well, as the
+  [walk template](../templates/walk/) does.
+- The checker presses `b` and pushes the stick every way in a game that asks for them.
+
 ### Taps, drags and swipes
 
 A game that returns `pointer: true` also gets the player's finger, mouse or pen on the board. `input.pointer` is
-`{ x, y, down, hit, up, fromX, fromY }`: where it is, in the game's own units (0 to `width`, 0 to `height`), whether
-it is held down, whether it was pressed (`hit`) or let go (`up`) since the last step, and where the press began. Every game gets the object; it only
+`{ x, y, down, hit, up, fromX, fromY, lastX, lastY }`: where it is, in the game's own units (0 to `width`, 0 to `height`), whether
+it is held down, whether it was pressed (`hit`) or let go (`up`) since the last step, where the press began, and where it was on the last step. Every game gets the object; it only
 changes for a game that asks.
 
 ```js
@@ -185,7 +210,7 @@ countdowns (`timer(s, key, seconds)`, `tick(s, key)`, `secondsLeft(s, key)`), an
 games), `pixel` (sprites written as text), `rules` (grid puzzles as rewrite rules), `story` (interactive fiction)
 and `d3` (3D). Smaller parts, in the table below: `music`, `tween`, `path`, `cells`, `think`, `cards`, `balls`
 and `ui`; 2.4 adds `days`, `words` and `part` (word lists, levels and daily puzzles, below). 2.5 adds `scene` and `bot`.
-2.6 adds `three`: 3D painted by WebGL, with models from Blender. 2.7 gives `d3` a sky, lamps, glowing meshes and shadows, and 2.8 groups, camera moves, taps and bodies. 2.9 adds `chat`: games that talk with the assistant. `kit.version` is 2.9.
+2.6 adds `three`: 3D painted by WebGL, with models from Blender. 2.7 gives `d3` a sky, lamps, glowing meshes and shadows, and 2.8 groups, camera moves, taps and bodies. 2.9 adds `chat`: games that talk with the assistant. 3 adds the stick, the second button and `pointer.drag`. `kit.version` is 3.
 
 | Part | For | What it gives |
 | --- | --- | --- |
@@ -491,7 +516,7 @@ if (input.pointer.hit) {
   many of those were culled. What is out of view is dropped and uses none of the budget: a mesh by the ball around it,
   before its points are worked out, then face by face.
 
-Start from a 3D template: `npm run new -- my-game --template 3d` (a lane runner) or `--template rover` (groups, a follow
+Start from a 3D template: `npm run new -- my-game --template 3d` (a lane runner) or `--template walk` (first person: a stick, drag to look and two buttons) or `--template rover` (groups, a follow
 camera, things to tap, a body that hops). [Canyon Glide](../games/canyon-glide/) is a full
 example.
 
@@ -679,6 +704,14 @@ if (B && B.logo) out.push(kit.shape.image(B.logo, 8, 8, 32, 32));            // 
   that reads `ctx.brand` is tried both ways. A game may draw only the brand pictures that its brand names.
 - **Try it:** `npm run dev`, then `/play/<id>?brand=demo`. [Lanyard Rush](../games/lanyard-rush/) is a full example.
 
+## Full screen
+
+Where the host has a full screen (ChatGPT; Claude where it offers one) the play screen has a button for it, and the same
+button leads back. The game does nothing for it and goes on as it is: the card asks the host, and makes the board as
+large as it can be with the scores and the touch keys of its layout still on the screen. It is painted with more dots
+there, so it stays sharp. On a phone on its side the touch keys move beside the board: the stick or the directions at the
+bottom left, the buttons at the bottom right. Where the host offers no full screen, as on the website, there is no button.
+
 ## A bot: the game plays itself
 
 A game may return one more function, `bot(state, rand)`: a player written in code. It returns what it wants to hold
@@ -688,7 +721,7 @@ on this step, and the runtime turns that into the same input a person gives (`ki
 bot: function (s) {
   var want = { right: s.player.x < s.door.x };        // hold a direction
   if (s.gapAhead && s.player.onGround) want.a = true;  // press the action key
-  return want;                                         // also: pointer: { x, y, down: true } for taps and drags
+  return want;                                         // also: b, stick: { x, y }, and pointer: { x, y, down: true } for taps and drags
 }
 ```
 

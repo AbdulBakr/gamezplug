@@ -1,0 +1,56 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "imas-express",
+  "name": "Ima's Express",
+  "summary": "A short horror ride on a night train. Pick your way car by car and find the code to reach the cab.",
+  "description": "A short picture-choice teaser of Ima's Express, a horror train game by Ima Martin. The elevator opens onto an empty platform. The conductor and the passengers wait in the fog. Every car you pass feels a little less safe.\n\nRead each picture and choose what to do: board or wait, who to sit near, speak or walk past, keep walking or hide. Some choices end the ride. One car holds a clue. Use it on the keypad in the cab.\n\nYou made it to the cab? Most riders don't. Ride the full train: https://scptrain.vercel.app\n\nMore games by Ima: https://imas-five.vercel.app and https://newageideas.itch.io\n\nIma on GameJolt: https://gamejolt.com/@ImaMartin\n\nIma on LinkedIn: https://www.linkedin.com/in/ima-martinez-485859245/",
+  "category": "adventure",
+  "tags": [
+    "story",
+    "horror",
+    "choices",
+    "mystery",
+    "keyboard",
+    "touch"
+  ],
+  "author": {
+    "name": "Ima Martin",
+    "github": "newageideas",
+    "url": "https://scptrain.vercel.app"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Get through the train to the cab. Watch the pictures for the code. A wrong choice ends the ride, and you can ride again.",
+    "controls": [
+      {
+        "keys": "A tap on a choice",
+        "does": "Take it"
+      },
+      {
+        "keys": "Up and down",
+        "does": "Move the highlight"
+      },
+      {
+        "keys": "Space or Choose",
+        "does": "Take the highlighted choice"
+      }
+    ],
+    "tips": [
+      "Look closely at the walls.",
+      "Not every friendly face is safe."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "players": 1,
+  "minutes": 2,
+  "art": {
+    "cover": "cover.svg",
+    "alt": "A dark creature crouched on the roof of a lit train at night, under a full moon and pine trees."
+  },
+  "prompts": [
+    "Play Ima's Express",
+    "Ride the horror train"
+  ]
+}

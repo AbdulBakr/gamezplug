@@ -1,0 +1,55 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "cubix-board",
+  "name": "Cubix Board",
+  "summary": "Reverse rows and columns to align colors across five grid sizes, from 2×2 to 6×6.",
+  "description": "Reverse any row or column until every row or every column is a single color. Choose any board from 2×2 through 6×6. Earn points when lines align, undo or shuffle, and use three hints per game; each hint costs one life. An interactive guide shows the mechanics. Use either arrow on a selected row or column, or swipe the line.",
+  "category": "puzzle",
+  "tags": [
+    "grid",
+    "colors",
+    "rotation",
+    "logic",
+    "keyboard",
+    "touch"
+  ],
+  "author": {
+    "name": "Anush and Aishwarya Chethana"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Make every row or every column one color on a chosen board size from 2×2 through 6×6.",
+    "controls": [
+      {
+        "keys": "Side arrows",
+        "does": "Reverse the adjacent row or column"
+      },
+      {
+        "keys": "Swipe a row or column",
+        "does": "Reverse the selected row or column"
+      },
+      {
+        "keys": "Hint",
+        "does": "Reveal the next solving arrow and spend one life"
+      },
+      {
+        "keys": "Undo or Shuffle buttons",
+        "does": "Undo the last move or start a fresh scramble"
+      }
+    ],
+    "tips": [
+      "Either side arrow reverses the selected row.",
+      "Either arrow reverses the selected row or column.",
+      "A highlighted arrow shows the move suggested by a hint.",
+      "A board is solved when every row or every column is the same color."
+    ]
+  },
+  "theme": "grove",
+  "layout": "stacked",
+  "minutes": 5,
+  "art": {
+    "cover": "cover.svg",
+    "alt": "A mixed grid of bright square tiles beside the Cubix Board title"
+  }
+}

@@ -338,6 +338,67 @@ h3 {
 .host-full #app {
   padding-bottom: calc(14px + var(--safe-bottom, 0px));
 }
+/* A board in full screen (card-ui.js, fitBoard) keeps clear of the host's controls on every side. */
+.board-full #app {
+  padding: calc(14px + var(--safe-top, 0px)) calc(14px + var(--safe-right, 0px)) calc(14px + var(--safe-bottom, 0px)) calc(14px + var(--safe-left, 0px));
+}
+/* A phone on its side has no height to spare under the board, but room beside it: whatever the layout, the stick or the
+   directions go to the bottom left corner of the screen and the buttons to the right, under the thumbs. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .board-full #app:has(.g-pad:not(.g-pad-letters)) {
+    padding-right: calc(172px + var(--safe-right, 0px));
+    padding-left: calc(172px + var(--safe-left, 0px));
+  }
+  .board-full #app .g-pad:not(.g-pad-letters) {
+    position: fixed;
+    right: calc(12px + var(--safe-right, 0px));
+    bottom: calc(14px + var(--safe-bottom, 0px));
+    left: calc(12px + var(--safe-left, 0px));
+    z-index: 2;
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: 48px 48px 48px minmax(0, 1fr) minmax(76px, auto);
+    align-items: end;
+    justify-items: stretch;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .board-full #app .g-pad:not(.g-pad-letters) > * {
+    pointer-events: auto;
+  }
+  .board-full #app .g-pad:not(.g-pad-letters) > .g-key {
+    grid-row: 2;
+    justify-self: stretch;
+    width: auto;
+    max-width: 148px;
+    height: 48px;
+  }
+  .board-full #app .g-pad > .g-key-left {
+    grid-column: 1;
+  }
+  .board-full #app .g-pad > .g-key-down {
+    grid-column: 2;
+  }
+  .board-full #app .g-pad > .g-key-right {
+    grid-column: 3;
+  }
+  .board-full #app .g-pad:not(.g-pad-letters) > .g-key-up {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .board-full #app .g-pad > .g-key-a,
+  .board-full #app .g-pad > .g-key-b {
+    grid-column: 5;
+  }
+  .board-full #app .g-pad:not(.g-pad-letters) > .g-key-b {
+    grid-row: 1;
+  }
+  .board-full #app .g-pad > .g-stick {
+    grid-row: 1 / span 2;
+    grid-column: 1 / span 3;
+    justify-self: start;
+  }
+}
 .page-full #app {
   max-width: none;
   padding: 0;
@@ -414,6 +475,11 @@ h3 {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+/* The full-screen button takes some of the scores' room on a phone: they go on a second line, not out of sight. */
+.lay:has([data-g="full"]:not([hidden])) .g-hud {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .lay [data-slot="stage"] .g-stage {
   margin: 0 auto;

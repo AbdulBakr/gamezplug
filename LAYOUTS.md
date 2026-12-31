@@ -43,8 +43,8 @@ Place each slot as an empty element with `data-slot="<name>"`; the card moves th
 | --- | --- | --- |
 | `stage` | The board. Its size follows `--g-max-h` (its largest height, 560 px by default): set it on your layout to make the game bigger or smaller | exactly once |
 | `hud` | The scores: score, best, level, lives, timer (`.g-hud`, with `.g-stat` items: a `span` label and a `b` value) | exactly once |
-| `buttons` | Back (when there is one), pause, sound and restart (`.g-icon` buttons) | exactly once |
-| `pad` | The touch keys (`.g-pad`, with `.g-key-left`, `-right`, `-up`, `-down` and `-a`). Hidden when there is a keyboard | exactly once |
+| `buttons` | Back (when there is one), pause, sound, restart and full screen (where the host has it): up to five `.g-icon` buttons | exactly once |
+| `pad` | The touch keys (`.g-pad`, with `.g-key-left`, `-right`, `-up`, `-down`, `-a` and `-b`; a game with a stick has `.g-pad-stick`, with `.g-stick` in place of the directions). Hidden when there is a keyboard | exactly once |
 | `status` | A line of text from the game, such as "Wave 2" or "Paused" | at most once |
 | `progress` | The progress bar, when the game has one | at most once |
 | `header`, `footer` | The theme's header and footer (a picture or band). Left out, the card puts them above and below your layout | at most once |
@@ -97,6 +97,11 @@ parts move into the new slots. Everything people do goes through attributes the 
   `var(--card2)`, `var(--line)`, `var(--fg)`, `var(--muted)`, `var(--a1)`, `var(--a2)`, `var(--ink)`.
 - **Size.** The card is about 680 px wide on a computer and 360 to 420 px on a phone, and grows with its content. Use
   `@media (min-width: ...)` for a wider arrangement, and keep it usable at 360 px.
+- **The stick.** Some games have a stick, 116 px round, with one or two buttons beside it. It needs a row at least 300 px
+  wide; in a narrower panel put the buttons under it, as Side does (`.lay-<id> .g-pad-stick { grid-auto-flow: row; }`).
+- **Full screen.** The card sets the board's size itself there, whatever your `--g-max-h`, and keeps the rest of your
+  layout on the screen. On a phone on its side it also takes the touch keys out of your layout and puts them in the
+  bottom corners of the screen, beside the board.
 - **Motion.** Gentle CSS animations are fine (`@keyframes lay-<id>-<name>`); stop them under
   `@media (prefers-reduced-motion: reduce)`. An animation starts over when your layout is drawn again.
 - **People.** Make every control a `<button>`, at least 40 px tall to tap, with a visible focus.
