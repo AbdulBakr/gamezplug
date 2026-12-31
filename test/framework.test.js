@@ -810,8 +810,8 @@ test("sounds are numbered, capped, known to the runtime and nothing else", async
   vm.runInContext(fs.readFileSync(resolve(root, "framework/runtime.js"), "utf8"), box);
   const { GamesKit: kit, GamesRuntime: rt } = box;
   assert.deepEqual([...kit.sounds].sort(), [...rt.sounds].sort());
-  assert.equal(kit.version, 2.9);
-  assert.equal(rt.version, 2.8);
+  assert.equal(kit.version, 3);
+  assert.equal(rt.version, 3);
   const s = {};
   kit.sfx(s, "no-such-sound");
   assert.equal(s.effects, undefined);
@@ -849,8 +849,104 @@ test("a game that asks for the pointer is tapped and dragged by the checker; oth
 test("the runtime gives every step a pointer and listens only for games that ask", async () => {
   const fs = await import("node:fs");
   const js = fs.readFileSync(resolve(root, "framework/runtime.js"), "utf8");
-  assert.match(js, /pointer: \{ x: ptr\.x, y: ptr\.y, down: ptr\.down, hit: ptr\.hit, up: ptr\.up, fromX: ptr\.fromX, fromY: ptr\.fromY \}/);
+  assert.match(js, /pointer: \{ x: ptr\.x, y: ptr\.y, down: ptr\.down, hit: ptr\.hit, up: ptr\.up, fromX: ptr\.fromX, fromY: ptr\.fromY, lastX: ptr\.lastX, lastY: ptr\.lastY \}/);
   assert.match(js, /if \(g\.pointer\) \{\s+var place/);
+});
+
+test("a second button and a stick: only for a game that asks, and refused where they cannot work", async () => {
+  const body = (more, step) => ok(`return { width: 100, height: 80, ${more} start: function () { return { score: 0, over: false, b: 0, far: 0 }; },
+    step: function (s, input) { ${step} return s; }, draw: function () { return [["rect", 0, 0, 100, 80, "bg"]]; } };`);
+  // The checker presses b and pushes the stick every way, never past 1, with the directions to match.
+  const uses = `var k = input.stick, len = Math.sqrt(k.x * k.x + k.y * k.y); if (len > 1.0001) s.score = "too far"; if ((k.x <= -0.5) !== input.left || (k.y >= 0.5) !== input.down) s.score = "no match";
+    if (input.hit.b && !input.b) s.score = "hit without b"; if (input.hit.b) s.b++; if (len > 0.2 && len < 0.9) s.far++; s.over = s.b > 3 && s.far > 20;`;
+  const both = playProblems(body('controls: ["stick", "a", "b"], action2: "Fire",', uses), kitJs);
+  assert.deepEqual(both.problems, []);
+  assert.ok(both.report.overs > 3);
+  // A game that does not ask never gets b, and its stick is its direction keys.
+  const old = `var k = input.stick; if (input.b || input.hit.b) s.score = "b"; if ((k.x < 0) !== (input.left && !input.right)) s.score = "stick";`;
+  assert.deepEqual(playProblems(body('controls: ["left", "right", "a"],', old), kitJs).problems, []);
+  const refused = (more) => playProblems(body(more, ""), kitJs).problems.join(" ");
+  assert.match(refused('controls: ["stick", "left"],'), /takes the place of/);
+  assert.match(refused('controls: ["b"], letters: true,'), /cannot go with letters/);
+  assert.match(refused('controls: ["b"], action2: "A label that is too long",'), /action2 must be/);
+  assert.match(refused('controls: ["c"],'), /controls must list/);
+  // The runtime cleans the same, and leaves a game that lists nothing with the keys it always had.
+  await import("../framework/kit.js");
+  await import("../framework/runtime.js");
+  const made = (o) => plain(globalThis.GamesRuntime.instance(() => ({ start() {}, step() {}, draw() {}, ...o }), "dark").controls);
+  assert.deepEqual(made({}), ["left", "up", "down", "right", "a"]);
+  assert.deepEqual(made({ controls: ["left", "right", "a"] }), ["left", "right", "a"]);
+  assert.deepEqual(made({ controls: ["a", "left", "stick", "b"] }), ["stick", "a", "b"]);
+  assert.deepEqual(made({ controls: ["a", "b"], letters: true }), ["a"]);
+});
+
+test("a full push of the touch stick is never longer than 1, and the board is fitted again once a game begins", () => {
+  const rt = readFileSync(resolve(root, "framework/runtime.js"), "utf8");
+  const short = vm.runInNewContext("(" + /function short\(v\) \{[\s\S]*?\n  \}/.exec(rt)[0] + ")");
+  for (let i = 0; i < 3600; i++) {
+    const t = (i / 1800) * Math.PI;
+    assert.ok(Math.hypot(short(Math.cos(t)), short(Math.sin(t))) <= 1, `at ${i / 10} degrees`);
+  }
+  assert.match(rt, /push\(len < 0\.15 \? 0 : short\(x\), len < 0\.15 \? 0 : short\(y\)\)/);
+  assert.match(rt, /if \(o\.onStart\) o\.onStart\(\);/);
+  assert.match(readFileSync(resolve(root, "framework/card-ui.js"), "utf8"), /onStart: fitBoard,/);
+});
+
+test("a bot holds b and pushes the stick, and a drag is what moved since the last step", async () => {
+  const kit = await kitOf();
+  const mem = {};
+  const a = kit.bot.input(mem, { b: true, stick: { x: 3, y: -4 }, pointer: { x: 10, y: 20, down: true } });
+  assert.deepEqual(plain(a.stick), { x: 0.6, y: -0.8 });
+  assert.ok(a.b && a.hit.b && a.right && a.up && a.hit.up && !a.left);
+  assert.deepEqual(plain(kit.pointer.drag(a.pointer)), { x: 0, y: 0 }, "a press is no movement");
+  const b = kit.bot.input(mem, { b: true, left: true, down: true, pointer: { x: 16, y: 17, down: true } });
+  assert.ok(b.b && !b.hit.b);
+  close([b.stick.x, b.stick.y], [-Math.SQRT1_2, Math.SQRT1_2], 1e-9);
+  assert.deepEqual(plain(kit.pointer.drag(b.pointer)), { x: 6, y: -3 });
+  const c = kit.bot.input(mem, {});
+  assert.deepEqual(plain([c.stick, kit.pointer.drag(c.pointer)]), [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+  assert.deepEqual(plain(kit.pointer.drag({ x: 5, y: 5, down: false, up: false, lastX: 0, lastY: 0 })), { x: 0, y: 0 }, "a mouse that only passes over does not turn the camera");
+  assert.deepEqual(plain(kit.pointer.drag(undefined)), { x: 0, y: 0 });
+});
+
+test("the walk template makes a game that passes, and it can be played by stick, by keys and by dragging", async () => {
+  const code = readFileSync(resolve(root, "templates/walk/game.js"), "utf8");
+  assert.deepEqual(codeProblems(code), []);
+  assert.deepEqual(playProblems(code, kitJs).problems, []);
+  const bot = checks.botProblems(code, kitJs);
+  assert.deepEqual(bot.problems, []);
+  assert.ok(bot.report.score >= 50);
+  assert.deepEqual(svgProblems(readFileSync(resolve(root, "templates/walk/cover.svg"), "utf8")), []);
+  const { factory, kit } = checks.loadGame(code, kitJs);
+  const game = factory({ mode: "dark", kit });
+  const run = (want, steps = 30) => { const s = game.start(() => 0.5), mem = {}; for (let i = 0; i < steps; i++) game.step(s, kit.bot.input(mem, typeof want === "function" ? want(i) : want), () => 0.5); return s; };
+  assert.ok(run({ up: true }).me.z > 2 && run({ stick: { x: 0, y: -1 } }).me.z > 2, "keys and stick walk");
+  assert.ok(run({ right: true }).yaw > 1, "a keyboard alone can turn");
+  assert.ok(run((i) => ({ pointer: { x: 50 + i, y: 100, down: true } })).yaw > 0.3, "a drag looks round");
+  assert.ok(run((i) => ({ a: i > 1 }), 12).me.y > 1.2, "a jumps");
+  // b shoots what is in the middle, and nothing behind a crate or to the side.
+  const shot = (x, z) => { const s = game.start(() => 0.5); s.lamps = [{ x: 9, y: 0.5, z: -9 }]; s.drones = [{ x, y: 1.4, z }]; game.step(s, kit.bot.input({}, { b: true }), () => 0.5); return s.drones.length; };
+  assert.deepEqual([shot(0, 5), shot(4, 5)], [0, 1]);
+});
+
+test("full screen: a button where the host has one, for every game, and a board that fits what is left", () => {
+  const card = readFileSync(resolve(root, "framework/card-ui.js"), "utf8");
+  const code = card.slice(card.indexOf("  function fitBoard()"), card.indexOf("  // In full screen the host lays its own controls"));
+  const fit = ({ full = true, can = true, host = "chat", rest = 200, wide = 5000 }) => {
+    const set = {}, seen = [];
+    const size = () => Math.min(parseFloat(set["--g-max-h"] ?? "560"), (wide * 320) / 240);
+    const app = { style: {}, querySelector: () => ({ style: { setProperty: (k, v) => (set[k] = v), removeProperty: (k) => delete set[k] } }), getBoundingClientRect: () => ({ height: size() + rest }) };
+    vm.runInNewContext(`${code}
+fitBoard();`, { app, window: { innerWidth: 1280 }, document: { documentElement: { classList: { toggle() {} } } }, D: { host }, player: { width: 240, height: 320, screen: (v) => seen.push(v) }, fullNow: () => full, canFull: () => can, pageHeight: () => 900 });
+    return [set["--g-max-h"], plain(seen[0])];
+  };
+  const [tall, told] = fit({});
+  assert.ok(parseFloat(tall) > 695 && parseFloat(tall) <= 700, "900 less the 200 of everything else");
+  assert.deepEqual(told, { can: true, on: true });
+  assert.deepEqual(fit({ rest: 860 }), ["160px", { can: true, on: true }], "never too small to play");
+  assert.deepEqual(fit({ full: false }), [undefined, { can: true, on: false }]);
+  assert.deepEqual(fit({ full: false, can: false, host: "web" }), [undefined, { can: false, on: false }]);
+  assert.match(card, /appCapabilities: \{ availableDisplayModes: \["inline", "fullscreen"\] \}/);
 });
 
 test("swipes and taps are read from where a press began and ended", async () => {

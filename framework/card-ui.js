@@ -404,7 +404,7 @@
     var parts = {
       stage: app.querySelector(".g-stage"),
       hud: app.querySelector(".g-hud"),
-      buttons: [app.querySelector("[data-g=exit]"), app.querySelector("[data-g=pause]"), app.querySelector("[data-g=sound]"), app.querySelector("[data-g=restart]")].filter(Boolean),
+      buttons: [app.querySelector("[data-g=exit]"), app.querySelector("[data-g=pause]"), app.querySelector("[data-g=sound]"), app.querySelector("[data-g=restart]"), app.querySelector("[data-g=full]")].filter(Boolean),
       pad: app.querySelector(".g-pad"),
       status: app.querySelector(".g-status"),
       progress: app.querySelector(".g-progress-slot"),
@@ -438,6 +438,7 @@
       if (s) s.innerHTML = html2;
       else play.root.insertAdjacentHTML(which === "header" ? "afterbegin" : "beforeend", html2);
     });
+    fitBoard();
     setTimeout(tellHeight, 0);
   }
 
@@ -504,6 +505,40 @@
   }
   function canFull() {
     return Boolean(window.openai ? window.openai.requestDisplayMode : mcp && chatModes.indexOf("fullscreen") >= 0);
+  }
+  /** Asks the host for full screen, or for the chat again. The host decides: `then` runs once it has answered. */
+  function setFull(on, then) {
+    try {
+      var p = oa().requestDisplayMode({ mode: on ? "fullscreen" : "inline" });
+      if (p && p.then) p.then(function (r) { if (r && r.mode) chatMode = r.mode; then(); }, function () {});
+    } catch (e) {
+      /* the host decides */
+    }
+  }
+  /**
+   * The board in full screen: as large as it can be with everything else of its layout (the scores, the touch keys)
+   * still on the screen, whatever the layout. Back in the chat the layout's own size holds again.
+   */
+  function fitBoard() {
+    var stage = app.querySelector(".g-stage");
+    if (!player || !player.screen || !stage) return;
+    var on = fullNow() && D.host !== "web";
+    document.documentElement.classList.toggle("board-full", on);
+    if (!on) {
+      stage.style.removeProperty("--g-max-h");
+      app.style.maxWidth = "";
+    } else {
+      var room = pageHeight(window.innerWidth), lo = 160, hi = Math.max(160, room);
+      app.style.maxWidth = Math.max(980, Math.ceil((room * player.width) / player.height) + 60) + "px";
+      for (var i = 0; i < 9; i++) {
+        var mid = (lo + hi) / 2;
+        stage.style.setProperty("--g-max-h", mid + "px");
+        if (app.getBoundingClientRect().height <= room) lo = mid;
+        else hi = mid;
+      }
+      stage.style.setProperty("--g-max-h", Math.floor(lo) + "px");
+    }
+    player.screen({ can: canFull(), on: on });
   }
   // In full screen the host lays its own controls over the card: ChatGPT its message box along the bottom and a round
   // close button at the top right, and in its Android app a row of tabs under the message box as well. The host says how
@@ -592,14 +627,7 @@
         best: function (score) { if (!(state.best[g.id] >= score)) saveBest(g.id, score); },
         exit: D.single && D.host === "web" ? null : function () { state.view = "detail"; render(); },
         say: canSay() ? say : null,
-        setFull: canFull() ? function (on) {
-          try {
-            var p = oa().requestDisplayMode({ mode: on ? "fullscreen" : "inline" });
-            if (p && p.then) p.then(function (r) { if (r && r.mode) chatMode = r.mode; fit(); }, function () {});
-          } catch (e) {
-            /* the host decides */
-          }
-        } : null,
+        setFull: canFull() ? function (on) { setFull(on, fit); } : null,
         failed: failed,
         challenge: state.challenge || null,
         rooms: roomsFor(g),
@@ -692,6 +720,8 @@
     if (player) {
       player.destroy();
       player = null;
+      app.style.maxWidth = "";
+      document.documentElement.classList.remove("board-full");
     }
     document.documentElement.setAttribute("data-mode", theme());
     var g = state.game && byId[state.game];
@@ -733,14 +763,20 @@
         reply: state.reply,
         canAsk: function () { return Boolean(g.chat) && canSay(); },
         onAsk: function (ask) { askChat(g, ask); },
+        // Shown only where the host has a full screen (fitBoard).
+        onFull: function () { setFull(!fullNow(), refit); },
         // A game that stopped working, reported as BizPlug's card reports its errors (above).
         onError: function (e) { crashReport("game", e); },
+        // The scores are on the card now and may have taken a second line: the board is fitted again.
+        onStart: fitBoard,
         onEnd: function (r) {
           var a = app.querySelector("[data-slot=after]");
           if (!a || !canSay()) return;
           a.innerHTML = '<button class="link" data-say="' + esc("I scored " + r.score + " in " + g.name + ". " + (r.score >= r.best ? "That is my best yet." : "My best is " + r.best + ".")) + '">Share score in chat</button>';
+          fitBoard();
         },
       });
+      player.fit = fitBoard;
       layOut();
       // A demo began while the board was still out of sight; now that the layout holds it, it can take the keys
       // ("press a key to play").
@@ -761,6 +797,12 @@
       app.innerHTML = directory();
     }
     setTimeout(tellHeight, 0);
+  }
+
+  // The frame changed: what the host covers, then the board in what is left.
+  function refit() {
+    keepClear();
+    if (player && player.fit) player.fit();
   }
 
   // ---- Taps ----
@@ -891,8 +933,7 @@
         // The frame changed: in full screen the height ChatGPT allows, back in the chat the card's own.
         setTimeout(tellHeight, 0);
       }
-      keepClear();
-      if (player && player.fit) player.fit();
+      refit();
       if (gl.toolOutput) receive(gl.toolOutput);
       else if ("theme" in gl && state.view !== "play") render();
     }, { passive: true });
@@ -914,10 +955,7 @@
       if (m.params && m.params.availableDisplayModes) chatModes = m.params.availableDisplayModes;
       if (m.params && m.params.safeAreaInsets) chatSafe = m.params.safeAreaInsets;
       if (m.params && m.params.displayMode) chatMode = m.params.displayMode;
-      if (m.params && (m.params.displayMode || m.params.safeAreaInsets)) {
-        keepClear();
-        if (player && player.fit) player.fit();
-      }
+      if (m.params && (m.params.displayMode || m.params.safeAreaInsets || m.params.availableDisplayModes)) refit();
       if (mcp && m.params && m.params.theme) {
         mcp.theme = m.params.theme === "light" ? "light" : "dark";
         if (state.view !== "play") render();
@@ -930,16 +968,19 @@
   });
   render();
   keepClear();
-  window.addEventListener("resize", keepClear);
+  window.addEventListener("resize", function () {
+    keepClear();
+    if (player && !player.page && player.fit) player.fit();
+  });
   phoneFull();
   if (!window.openai && D.host !== "web" && window.parent !== window) {
-    request("ui/initialize", { appInfo: { name: D.site.name + " card", version: "1.0.0" }, appCapabilities: D.games.some(function (g) { return g.page; }) ? { availableDisplayModes: ["inline", "fullscreen"] } : {}, protocolVersion: "2026-01-26" }).then(function (init) {
+    request("ui/initialize", { appInfo: { name: D.site.name + " card", version: "1.0.0" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }, protocolVersion: "2026-01-26" }).then(function (init) {
       mcp = mcpHost(init);
       var hc = (init && init.hostContext) || {};
       chatModes = hc.availableDisplayModes || [];
       chatMode = hc.displayMode || "";
       chatSafe = hc.safeAreaInsets || null;
-      keepClear();
+      refit();
       post({ method: "ui/notifications/initialized" });
       if (state.view !== "play") render();
       try {

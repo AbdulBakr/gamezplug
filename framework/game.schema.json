@@ -34,6 +34,7 @@
         "goal": { "type": "string", "minLength": 10, "maxLength": 240 },
         "controls": {
           "type": "array",
+          "description": "How to play, for people: one entry for each control, naming both the keys and the touch control, such as \"Stick, arrow keys or WASD\" or \"Fire, X or E\". Which buttons the board shows is `controls` in game.js (left, up, down, right, a, b, stick).",
           "minItems": 1,
           "maxItems": 6,
           "items": {

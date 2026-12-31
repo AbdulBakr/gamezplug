@@ -1,0 +1,55 @@
+{
+  "$schema": "../../framework/game.schema.json",
+  "id": "GAME_ID",
+  "name": "GAME_NAME",
+  "summary": "One line about your game, for cards and search results.",
+  "description": "What the game is, in a few sentences.\n\nA blank line starts a new paragraph.",
+  "category": "arcade",
+  "tags": [
+    "3d",
+    "first-person",
+    "keyboard",
+    "touch"
+  ],
+  "author": {
+    "name": "AUTHOR_NAME",
+    "github": "AUTHOR_GITHUB"
+  },
+  "version": "1.0.0",
+  "license": "MIT",
+  "instructions": {
+    "goal": "Gather the lanterns before the clock runs out, and keep the drones away.",
+    "controls": [
+      {
+        "keys": "Stick, arrow keys or WASD",
+        "does": "Walk and turn"
+      },
+      {
+        "keys": "Drag on the board",
+        "does": "Look round"
+      },
+      {
+        "keys": "Jump or Space",
+        "does": "Jump on a crate"
+      },
+      {
+        "keys": "Fire, X or E",
+        "does": "Shoot what is in the middle"
+      },
+      {
+        "keys": "P or Escape",
+        "does": "Pause"
+      }
+    ],
+    "tips": [
+      "Replace these with your own tips."
+    ]
+  },
+  "theme": "nightfall",
+  "layout": "stacked",
+  "minutes": 2,
+  "art": {
+    "cover": "cover.svg",
+    "alt": "Describe your cover art for people who cannot see it"
+  }
+}
