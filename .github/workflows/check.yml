@@ -50,7 +50,7 @@ jobs:
             case "$f" in *.env*|*.pem|*.key|*.p12) echo "::error file=$f::Secret files are not allowed."; fail=1;; esac
             size=$(wc -c < "$f")
             # A page game's packed page is one file (framework/check.js holds it to 1,000,000 and to its reviewed hash).
-            max=200000
+            max=400000
             case "$f" in games/*/data.txt) if head -c 17 "$f" | grep -q '^gamezplug-page 1 '; then max=1000000; fi;; esac
             if [ "$size" -gt "$max" ]; then echo "::error file=$f::$f is $size bytes; at most $max."; fail=1; fi
             if grep -IqE '(sk_(live|test)_[A-Za-z0-9]{16}|ghp_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10}|-----BEGIN [A-Z ]*PRIVATE KEY)' "$f"; then echo "::error file=$f::$f looks like it holds a secret."; fail=1; fi

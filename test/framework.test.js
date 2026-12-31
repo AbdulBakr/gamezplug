@@ -336,6 +336,25 @@ test("the card draws a theme's header and footer for the games that use it", () 
   assert.ok(html.includes('"synthwave":{"header":{"src":null}'));
   assert.ok(html.includes('[data-theme="synthwave"] .th-header'));
   assert.ok(html.includes("prefers-reduced-motion"));
+  // The score's animation leaves the lives' marks alone: made inline, they had no size and did not show.
+  assert.ok(html.includes('[data-theme="synthwave"] .g-stat:not(.g-lives) b{display:inline-block'));
+  assert.ok(!html.includes('[data-theme="synthwave"] .g-stat b{display:inline-block'));
+});
+
+test("ChatGPT's card names the website as its domain, as OpenAI's directory requires; other hosts' card does not", async () => {
+  const b = bundle(resolve(import.meta.dirname, ".."));
+  const metas = async (siteUrl) => {
+    const s = createServer(b, { kind: "game", gameId: "comet-watch", siteUrl });
+    const ask = async (method, params = {}) => (await s.handle({ jsonrpc: "2.0", id: 1, method, params })).body.result;
+    const out = {};
+    for (const r of (await ask("resources/list")).resources) out[r.mimeType] = (await ask("resources/read", { uri: r.uri })).contents[0]._meta;
+    return out;
+  };
+  const m = await metas("https://games.example.com/play");
+  assert.equal(m["text/html+skybridge"].ui.domain, "https://games.example.com");
+  assert.equal(m["text/html+skybridge"]["openai/widgetDomain"], "https://games.example.com");
+  assert.ok(!("domain" in m["text/html;profile=mcp-app"].ui));
+  for (const none of [undefined, "", "http://localhost:3000"]) assert.ok(!("domain" in (await metas(none))["text/html+skybridge"].ui));
 });
 
 test("the 3D kit turns a scene into shapes: hidden faces dropped, the near plane clipped, far to near", async () => {

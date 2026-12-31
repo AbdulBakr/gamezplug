@@ -6,8 +6,8 @@
   "description": "You are a firefly in a walled hedge garden after dark. Dew drops line every path, and three beetles roam the hedges looking for you.\n\nLight one of the four lanterns in the corners and the beetles turn pale and slow for a few seconds: that is your moment to catch them, for more points with every one in a row. Clear the garden of dew to move on to the next night, where the beetles are a little faster.",
   "category": "arcade",
   "tags": ["maze", "chase", "retro", "keyboard", "touch"],
-  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
-  "version": "1.0.1",
+  "author": { "name": "msg2ai", "github": "msg2ai", "url": "https://www.msg2.ai" },
+  "version": "1.0.2",
   "license": "MIT",
   "instructions": {
     "goal": "Collect every dew drop in the garden without touching a beetle. Clear the garden to start a faster night.",

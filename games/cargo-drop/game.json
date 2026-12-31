@@ -6,8 +6,8 @@
   "description": "A crane lowers loads of crates into a ship's hold: pairs, rows of three, corners, squares and crosses. Slide each one and turn it so it lands snugly.\n\nA row filled from wall to wall is unloaded and the crates above settle. Unload several rows at once for a bigger score. Every eight rows the crane speeds up. The game ends when a load can no longer fit in the hold.",
   "category": "puzzle",
   "tags": ["blocks", "falling", "puzzle", "keyboard", "touch"],
-  "author": { "name": "BizPlug", "github": "msg2ai", "url": "https://www.bizplug.ai" },
-  "version": "1.0.1",
+  "author": { "name": "msg2ai", "github": "msg2ai", "url": "https://www.msg2.ai" },
+  "version": "1.0.2",
   "license": "MIT",
   "instructions": {
     "goal": "Fill rows of the hold from wall to wall to unload them. Keep going until a load no longer fits.",
@@ -19,7 +19,7 @@
     ],
     "tips": [
       "The outline on the floor shows where the load will land.",
-      "Unloading four rows at once scores far more than four singles.",
+      "Unloading three rows at once scores twice as much as three singles.",
       "Keep one column open for the long loads."
     ]
   },

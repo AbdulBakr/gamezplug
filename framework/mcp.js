@@ -78,6 +78,9 @@ export function createServer(bundle, opts = {}) {
   // A live game connects to the room server, and to nothing else (card.js roomsTarget).
   const connectTo = roomsTarget(opts.rooms) && games.some(takesRooms) ? [roomsTarget(opts.rooms)] : [];
   const csp = { connectDomains: connectTo, resourceDomains: loadFrom };
+  // OpenAI requires the app's own domain on the card of a plug-in submitted to its directory. Only the card ChatGPT
+  // reads carries it: Claude expects an address of its own form there.
+  const site = /^https:\/\//.test(opts.siteUrl ?? "") ? new URL(opts.siteUrl).origin : "";
   // ChatGPT reads ui.resourceUri as well as openai/outputTemplate. Pointed at the MCP Apps card, the card timed out
   // there. So ChatGPT (it names itself in its user agent) gets the skybridge card under both keys, as BizPlug's
   // plug-ins do, and every other host (Claude and other MCP Apps hosts) gets the MCP Apps card. See isChatGpt.
@@ -326,9 +329,10 @@ export function createServer(bundle, opts = {}) {
                 "openai/widgetPrefersBorder": true,
                 // The card opens in the chat, and on a phone asks for full screen (card-ui.js phoneFull).
                 "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] },
+                ...(site ? { "openai/widgetDomain": site } : {}),
                 "openai/widgetCSP": { connect_domains: connectTo, resource_domains: loadFrom },
                 "openai/widgetDescription": "A games card: the directory, a game's page or the game itself with its score, pause and restart. It already shows what the tool returned: add one short line at most.",
-                ui: { prefersBorder: true, csp },
+                ui: { prefersBorder: true, csp, ...(site ? { domain: site } : {}) },
               },
             }],
           });
